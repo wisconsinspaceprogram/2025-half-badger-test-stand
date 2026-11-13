@@ -1,22 +1,22 @@
-COM12,115200,
+COM12,115200
 0,Not Connected,Not Connected
-1,IPA Tank Vent,LOX Tank Vent
-2,IPA Press,LOX Fill
-3,LOX Press,LOX Fill Vent
-4,IPA Purge,LOX Main
-5,LOX Purge,Not Connected
+1,IPA Tank Vent,IPA Tank Vent
+2,IPA Press,IPA Press
+3,LOX Press,LOX Press
+4,IPA Main,IPA Purge
+5,IPA Purge,LOX Purge
 6,Not Connected,Not Connected
 7,Not Connected,Not Connected
 8,Not Connected,Not Connected
 9,Not Connected,Not Connected
-10,LOX Tank Vent,Not Connected
-11,LOX Fill,Not Connected
-12,LOX Fill Vent,LOX Purge
-13,LOX Main,IPA Purge
-14,IPA Main,GN2 Main
-15,Not Connected,IPA Tank Vent
-16,Not Connected,IPA Fill Dump
-17,Not Connected,IPA Main
+10,LOX Tank Vent,LOX Tank Vent
+11,LOX Fill,LOX Fill
+12,LOX Fill Vent,LOX Fill Vent
+13,LOX Main,LOX Main
+14,LOX Purge,IPA Main
+15,Not Connected,Not Connected
+16,Not Connected,Not Connected
+17,Not Connected,Not Connected
 18,Not Connected,Not Connected
 19,Not Connected,Not Connected
 20,Not Connected,Not Connected

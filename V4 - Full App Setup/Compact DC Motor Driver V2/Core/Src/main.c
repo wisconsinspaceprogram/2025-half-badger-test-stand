@@ -112,6 +112,44 @@ uint32_t last_move_command = 0;
 uint32_t ramp_up_time = 100;
 uint16_t init_speed = 400;
 
+/* ======================= DRINK DISPENSER SETTINGS ======================= */
+// 1 = this board reads the two switches on the pot pin and commands other
+//     valve(s) on the RS485 bus. Its own motor output is held OFF.
+// 0 = normal servo-valve firmware.
+#define DISPENSER_MODE        1
+
+// Switch on the ~1/2 VCC divider
+#define POUR_A_VALVE_ADDR     12      // bus address of the valve to pulse
+#define POUR_A_TIME_MS        1000    // how long the valve stays open
+
+// Switch tied to VCC
+#define POUR_B_VALVE_ADDR     12      // can be the same valve or a different one
+#define POUR_B_TIME_MS        2000
+
+// ADC bands (12-bit, 0-4095 = 0-3.3 V). Readings between bands are ignored.
+#define ADC_IDLE_MAX          600     // < ~0.48 V  -> nothing pressed
+#define ADC_HALF_MIN          1400    // ~1.13 V
+#define ADC_HALF_MAX          2700    // ~2.18 V   -> 1/2 VCC switch
+#define ADC_FULL_MIN          3500    // > ~2.82 V -> VCC switch
+
+#define SWITCH_DEBOUNCE_MS    30      // level must be stable this long to count
+#define CLOSE_REPEATS         3       // close is sent this many times (lost close = spilled drink)
+#define CLOSE_REPEAT_GAP_MS   30
+
+typedef enum { SW_IDLE = 0, SW_HALF, SW_FULL, SW_UNKNOWN } SwitchLevel;
+typedef enum { POUR_IDLE = 0, POUR_OPEN, POUR_CLOSING, POUR_WAIT_RELEASE } PourState;
+
+static SwitchLevel sw_stable    = SW_IDLE;
+static SwitchLevel sw_candidate = SW_IDLE;
+static uint32_t    sw_candidate_since = 0;
+
+static PourState pour_state   = POUR_IDLE;
+static uint8_t   pour_addr    = 0;
+static uint32_t  pour_time_ms = 0;
+static uint32_t  pour_t0      = 0;
+static uint8_t   close_count  = 0;
+/* ======================================================================= */
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -194,6 +232,8 @@ void adc_init(void)
     ADC1->CR &= ~ADC_CR_ADEN;           // ensure ADC is off
     ADC1->CFGR1 = 0;                    // single conversion, right-aligned
     ADC1->CHSELR = 0;                   // no channel selected yet
+    // Longest sample time (160.5 cycles) so the 5-10k divider source reads accurately
+    ADC1->SMPR = (ADC1->SMPR & ~ADC_SMPR_SMP1) | (7U << ADC_SMPR_SMP1_Pos);
     ADC1->CR |= ADC_CR_ADEN;            // enable ADC
 }
 
@@ -311,6 +351,95 @@ uint8_t validate_command(uint8_t *buf, uint8_t command_int) {
     return 1; // valid
 }
 
+/* ---------------------------- Dispenser logic ---------------------------- */
+
+// Sends "{AA,CC}\r\n" on the RS485 bus (same frame format this firmware parses)
+static void send_valve_command(uint8_t addr, uint8_t cmd)
+{
+    char msg[9];
+    msg[0] = '{';
+    msg[1] = '0' + (addr / 10) % 10;
+    msg[2] = '0' + (addr % 10);
+    msg[3] = ',';
+    msg[4] = '0' + (cmd / 10) % 10;
+    msg[5] = '0' + (cmd % 10);
+    msg[6] = '}';
+    msg[7] = '\r';
+    msg[8] = '\n';
+    HAL_UART_Transmit(&huart2, (uint8_t*)msg, sizeof(msg), 50);
+}
+
+static SwitchLevel classify_switch(uint16_t adc)
+{
+    if (adc <= ADC_IDLE_MAX)                         return SW_IDLE;
+    if (adc >= ADC_HALF_MIN && adc <= ADC_HALF_MAX)  return SW_HALF;
+    if (adc >= ADC_FULL_MIN)                         return SW_FULL;
+    return SW_UNKNOWN;  // in a gap between bands (switch bouncing / transitioning)
+}
+
+// Level only changes after it has read the same valid band for SWITCH_DEBOUNCE_MS.
+// This also stops the VCC switch from being mistaken for the 1/2 VCC one as the
+// voltage rises through the middle band.
+static SwitchLevel debounce_switch(uint16_t adc, uint32_t now)
+{
+    SwitchLevel raw = classify_switch(adc);
+
+    if (raw != sw_candidate) {
+        sw_candidate = raw;
+        sw_candidate_since = now;
+    } else if (raw != SW_UNKNOWN && raw != sw_stable &&
+               (now - sw_candidate_since) >= SWITCH_DEBOUNCE_MS) {
+        sw_stable = raw;
+    }
+    return sw_stable;
+}
+
+static void start_pour(uint8_t addr, uint32_t time_ms, uint32_t now)
+{
+    pour_addr    = addr;
+    pour_time_ms = time_ms;
+    send_valve_command(pour_addr, 1);   // 01 = go to angleOpen
+    pour_t0      = now;
+    pour_state   = POUR_OPEN;
+}
+
+// Non-blocking: call every loop. One press = one pour. The switch must be
+// released before another pour can start; presses during a pour are ignored.
+static void dispenser_update(uint16_t adc, uint32_t now)
+{
+    SwitchLevel lvl = debounce_switch(adc, now);
+
+    switch (pour_state) {
+    case POUR_IDLE:
+        if (lvl == SW_HALF)      start_pour(POUR_A_VALVE_ADDR, POUR_A_TIME_MS, now);
+        else if (lvl == SW_FULL) start_pour(POUR_B_VALVE_ADDR, POUR_B_TIME_MS, now);
+        break;
+
+    case POUR_OPEN:
+        if ((now - pour_t0) >= pour_time_ms) {
+            close_count = 0;
+            send_valve_command(pour_addr, 2);   // 02 = go to angleClose
+            close_count++;
+            pour_t0 = now;
+            pour_state = (close_count >= CLOSE_REPEATS) ? POUR_WAIT_RELEASE : POUR_CLOSING;
+        }
+        break;
+
+    case POUR_CLOSING:
+        if ((now - pour_t0) >= CLOSE_REPEAT_GAP_MS) {
+            send_valve_command(pour_addr, 2);
+            close_count++;
+            pour_t0 = now;
+            if (close_count >= CLOSE_REPEATS) pour_state = POUR_WAIT_RELEASE;
+        }
+        break;
+
+    case POUR_WAIT_RELEASE:
+        if (lvl == SW_IDLE) pour_state = POUR_IDLE;
+        break;
+    }
+}
+
 /* USER CODE END 0 */
 
 /**
@@ -367,6 +496,17 @@ int main(void)
   HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
 
   __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 999);
+
+#if DISPENSER_MODE
+  // Put the dispense valve(s) in a known closed state at power-up.
+  // Short wait so the other boards on the bus have finished booting.
+  HAL_Delay(500);
+  send_valve_command(POUR_A_VALVE_ADDR, 2);
+  HAL_Delay(20);
+  if (POUR_B_VALVE_ADDR != POUR_A_VALVE_ADDR) {
+      send_valve_command(POUR_B_VALVE_ADDR, 2);
+  }
+#endif
 
 //  HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_1);
 //  __HAL_TIM_SET_COMPARE(&htim3, TIM_CHANNEL_1, 500);
@@ -487,6 +627,10 @@ int main(void)
     command_int = 0; // reset command
 }
 
+#if DISPENSER_MODE
+	  	  dispenser_update(adc_value, HAL_GetTick());
+#endif
+
 
 
 
@@ -553,7 +697,8 @@ int main(void)
 	    	  speed = 0;
 	      }
 
-	      if(!enabled){
+	      // In dispenser mode the pot pin is the switch input, so never drive this board's motor
+	      if(!enabled || DISPENSER_MODE){
 	    	  speed = 0;
 	      }
 

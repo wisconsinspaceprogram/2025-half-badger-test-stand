@@ -35,7 +35,7 @@ def generate_channel_valve_string(channel_index: int):
     return f'{channel_index},{dpg.get_value(f"valve_loc_combo_{channel_index}")},{dpg.get_value(f"custom_loc_valve_{channel_index}")}'
 
 
-def callback_save_config():
+def callback_save_config(sender=None, app_data=None, user_data=None):
 
     global valve_save_data
 
@@ -46,7 +46,10 @@ def callback_save_config():
         if i != 23:
             valve_save_data += "\n"
 
-    dpg.show_item("valve_save_dialog")
+    if user_data:  # "Save To Defaults" passes the defaults path
+        callback_save_valve_confirm(None, {"file_path_name": user_data}, None)
+    else:
+        dpg.show_item("valve_save_dialog")
 
 
 def callback_save_valve_confirm(sender, app_data, user_data):
@@ -84,7 +87,7 @@ def callback_open_valve_confirm(sender, app_data, user_data):
                 dpg.set_value("ecu_baud_input", int(info[1]))
             else:
                 dpg.set_value(f"valve_loc_combo_{i_line-1}", info[1])
-                dpg.set_value(f"custom_loc_valve_{i_line-1}", info[1])
+                dpg.set_value(f"custom_loc_valve_{i_line-1}", info[2])
                 print(i_line)
 
                 custom_location_combo_callback(None, info[1], f"custom_loc_valve_{i_line-1}")
@@ -130,6 +133,7 @@ def build():
             dpg.add_button(label="Apply", callback=send_config_data, user_data=None)
             dpg.add_button(label="Open From File", callback=callback_open_config)
             dpg.add_button(label="Save To File", callback=callback_save_config)
+            dpg.add_button(label="Save To Defaults", callback=callback_save_config, user_data=Path(__file__).parent.parent / "save_files" / "defaults" / "default_valve.csv")
 
         with dpg.group(horizontal=True):
             dpg.add_input_text(default_value="COM7", width=100, tag="ecu_port_input")

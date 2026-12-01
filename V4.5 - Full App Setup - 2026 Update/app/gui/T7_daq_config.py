@@ -129,7 +129,7 @@ def generate_channel_config_string(channel: int):
     return out_string
 
 
-def callback_save_config():
+def callback_save_config(sender=None, app_data=None, user_data=None):
 
     global save_config_data
 
@@ -140,7 +140,10 @@ def callback_save_config():
         if i != 13:
             save_config_data += "\n"
 
-    dpg.show_item("T7_save_dialog")
+    if user_data:  # "Save To Defaults" passes the defaults path
+        callback_save_config_confirm(None, {"file_path_name": user_data}, None)
+    else:
+        dpg.show_item("T7_save_dialog")
 
 
 def callback_save_config_confirm(sender, app_data, user_data):
@@ -242,6 +245,7 @@ def build():
             # dpg.add_button(label="Clear")
             dpg.add_button(label="Open From File", callback=callback_open_config)
             dpg.add_button(label="Save To File", callback=callback_save_config)
+            dpg.add_button(label="Save To Defaults", callback=callback_save_config, user_data=Path(__file__).parent.parent / "save_files" / "defaults" / "default_T7.csv")
         with dpg.group(horizontal=True):
             dpg.add_text("Scan Rate: ")
             dpg.add_input_int(default_value=5, width=150, tag="T7_scan_rate_input")

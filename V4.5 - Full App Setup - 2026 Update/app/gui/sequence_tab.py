@@ -332,7 +332,7 @@ def generate_sequence_list(sequence_index):
     return out_list
 
 
-def callback_save_sequences():
+def callback_save_sequences(sender=None, app_data=None, user_data=None):
     global save_sequence_data
 
     save_sequence_data = ""
@@ -340,7 +340,10 @@ def callback_save_sequences():
         save_sequence_data += "###\n"
         save_sequence_data += generate_sequence_text(i)
 
-    dpg.show_item("sequence_save_dialog")
+    if user_data:  # "Save To Defaults" passes the defaults path
+        callback_save_sequence_confirm(None, {"file_path_name": user_data}, None)
+    else:
+        dpg.show_item("sequence_save_dialog")
 
 
 def callback_save_sequence_confirm(sender, app_data, user_data):
@@ -420,6 +423,7 @@ def build():
             dpg.add_button(label="Apply", user_data=None, callback=callback_apply_sequences)
             dpg.add_button(label="Add Sequence From File", callback=callback_open_sequences)
             dpg.add_button(label="Save Sequences To File", callback=callback_save_sequences)
+            dpg.add_button(label="Save Sequences To Defaults", callback=callback_save_sequences, user_data=Path(__file__).parent.parent / "save_files" / "defaults" / "default_sequences.csv")
 
         with dpg.file_dialog(
             directory_selector=False,

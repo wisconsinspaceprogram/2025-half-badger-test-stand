@@ -15,6 +15,24 @@ def sigfig_round(x, sig):
         return -1
 
 
+def update_daq_status(tag, poller, connected, rate):
+    if not connected:
+        text, color = "Not connected", (255, 80, 80)
+    elif time.time() - poller.lastDataTime > 3:
+        text, color = "No data", (255, 200, 0)
+    else:
+        text, color = f"{rate:g} Hz", (0, 255, 0)
+    dpg.set_value(tag, text)
+    dpg.configure_item(tag, color=color)
+
+
+def measured_rate(poller):
+    samples = poller.processed_buffer[-20:]
+    if len(samples) < 2 or samples[-1][1] <= samples[0][1]:
+        return 0
+    return round((len(samples) - 1) / (samples[-1][1] - samples[0][1]), 1)
+
+
 def update_thread():
 
     last_main_plot_update = startTime
@@ -31,6 +49,11 @@ def update_thread():
             # Update main plot every 0.1 seconds
             if cur_time - last_main_plot_update > 0.1:
                 last_main_plot_update = cur_time
+
+                update_daq_status("daq_status_T7", T7_poller, T7_poller.T7_connected, T7_poller.cur_stream_scan_rate)
+                update_daq_status("daq_status_T7p", T7_Pro_poller, T7_Pro_poller.T7_connected, T7_Pro_poller.cur_stream_scan_rate)
+                # The U6 is polled in a loop that runs a bit slower than its setting, so show the real rate
+                update_daq_status("daq_status_U6p", U6_Pro_poller, U6_Pro_poller.U6_connected, measured_rate(U6_Pro_poller))
 
                 # T7 Updater
                 active_channels = T7_poller.get_active_channels()

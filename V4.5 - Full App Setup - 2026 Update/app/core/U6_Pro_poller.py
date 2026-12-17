@@ -150,15 +150,16 @@ def poll_sensors():
     """
     Poll all channels manually without streaming
     """
-    global processed_buffer, lastDataTime
+    global processed_buffer, lastDataTime, U6_connected
 
     while not stop_flag.is_set():
         got_data_time = time.time()
         cjc_temp_K = 0
         try:
             cjc_temp_K = U6.getTemperature()
+            U6_connected = True
         except:
-            pass
+            U6_connected = False  # unplugged
         cold_junction = cjc_temp_K - 273.15
 
         read_data = []

@@ -92,6 +92,8 @@ def callback_change_action(Sender, app_data, user_data):
     delay_tag = f"{user_data}_delay_input"
 
     combo_value = dpg.get_value(combo_tag)
+    # The DAQ rate steps reuse the delay input box as their rate input
+    dpg.configure_item(delay_tag, label="Hz" if combo_value in sequence_executer.DAQ_RATE_ACTIONS else "Seconds")
     if combo_value == "Open" or combo_value == "Close":
         dpg.show_item(valve_tag)
         dpg.show_item(custom_valve_tag)
@@ -141,6 +143,7 @@ def callback_remove_step(Sender, app_data, user_data):
             )
             dpg.configure_item(sequence_pyro_tags[sequence_index][i], show=dpg.is_item_visible(sequence_pyro_tags[sequence_index][i + 1]))
             dpg.configure_item(sequence_delay_tags[sequence_index][i], show=dpg.is_item_visible(sequence_delay_tags[sequence_index][i + 1]))
+            callback_change_action(None, None, sequence_number_tags[sequence_index][i])  # Seconds / Hz label
 
             i += 1
     parent_row = dpg.get_item_parent(sequence_number_tags[sequence_index][-1])
@@ -194,6 +197,9 @@ def swap_step_data(sequence_index, step_a, step_b):
         dpg.configure_item(tag_a, show=vis_b)
         dpg.configure_item(tag_b, show=vis_a)
 
+    for step in (step_a, step_b):
+        callback_change_action(None, None, sequence_number_tags[sequence_index][step])  # Seconds / Hz label
+
 
 def callback_move_step_up(sender, app_data, user_data=None):
     """Moves a step one position up in its sequence (ignored if at top)."""
@@ -234,7 +240,7 @@ def add_blank_sequence_row():
                 delay_tag = f"{step_tag}_delay_input"
 
                 dpg.add_combo(
-                    ["Open", "Close", "Fire", "Wait", "Poll"],
+                    ["Open", "Close", "Fire", "Wait", "Poll"] + list(sequence_executer.DAQ_RATE_ACTIONS),
                     width=150,
                     tag=combo_tag,
                     callback=callback_change_action,

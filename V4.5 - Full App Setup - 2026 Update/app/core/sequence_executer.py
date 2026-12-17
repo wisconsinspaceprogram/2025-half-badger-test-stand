@@ -8,7 +8,7 @@ delays from sending commands don't add up over a long sequence.
 import threading
 import time
 
-from core import ECU_Poller
+from core import ECU_Poller, T7_poller, T7_Pro_poller, U6_Pro_poller
 
 sequence_names = []
 sequences = []
@@ -47,6 +47,29 @@ def is_running():
     return active_sequence_index != -1 or _pending is not None
 
 
+# ---------------------------------------------------------------- DAQ poll rate steps
+# The T7 pollers see scan_rate change and restart their stream in their own thread, so these
+# return right away. They need whole numbers, and below 2 Hz the stream can't start.
+def set_T7_rate(rate_hz: float):
+    T7_poller.scan_rate = max(2, int(rate_hz))
+
+
+def set_T7_Pro_rate(rate_hz: float):
+    T7_Pro_poller.scan_rate = max(2, int(rate_hz))
+
+
+def set_U6_Pro_rate(rate_hz: float):
+    U6_Pro_poller.scan_rate = rate_hz  # used from the next poll on, no restart
+
+
+# Step name in the dropdown -> function called with the rate in Hz
+DAQ_RATE_ACTIONS = {
+    "T7 Rate": set_T7_rate,
+    "T7 Pro Rate": set_T7_Pro_rate,
+    "U6 Pro Rate": set_U6_Pro_rate,
+}
+
+
 # ---------------------------------------------------------------- building the step list
 def _resolve_steps(sequence_steps):
     """Turn the saved steps into (action, target, seconds) tuples, checking every valve
@@ -75,6 +98,12 @@ def _resolve_steps(sequence_steps):
 
         elif action == "Poll":
             out.append(("Poll", 0, ""))
+
+        elif action in DAQ_RATE_ACTIONS:
+            rate_hz = float(delay_seconds or 0)
+            if rate_hz <= 0:
+                raise ValueError(f"step {i + 1}: '{action}' needs a rate above 0 Hz")
+            out.append((action, rate_hz, f"{rate_hz:g} Hz"))
 
         else:
             raise ValueError(f"step {i + 1}: unsupported action '{action}'")
@@ -183,6 +212,8 @@ def _run(index, steps):
                 ECU_Poller.fire_pyro(target)
             elif action == "Poll":
                 ECU_Poller.poll_rs485()
+            elif action in DAQ_RATE_ACTIONS:
+                DAQ_RATE_ACTIONS[action](target)
             print(f"[SEQUENCE] step {i + 1}/{len(steps)}: {action} {label or target}")
 
         print(f"[SEQUENCE] '{name}' finished")

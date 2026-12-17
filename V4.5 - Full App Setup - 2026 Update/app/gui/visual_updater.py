@@ -420,6 +420,11 @@ def update_thread():
                 abort_message = sequence_executer.abort_message
                 dpg.configure_item("main_tab_abort_banner", label=abort_message, show=abort_message != "")
 
+                selected_index = sequence_names.index(selected_sequence) if selected_sequence in sequence_names else -1
+                dpg.set_value("main_tab_upcoming_steps", sequence_executer.get_upcoming_steps(selected_index))
+                # White while running, gray when it's only a preview
+                dpg.configure_item("main_tab_upcoming_steps", color=(255, 255, 255) if sequence_executer.active_steps else (150, 150, 150))
+
         if dpg.get_value("sensor_config_tab"):
             if cur_time - last_sensor_config_update > 0.1:
                 active_channels = T7_poller.get_active_channels()

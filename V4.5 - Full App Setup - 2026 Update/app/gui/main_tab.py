@@ -327,6 +327,13 @@ def build():
                                     dpg.add_theme_color(color, (200, 0, 0))
                         dpg.bind_item_theme("main_tab_abort_banner", abort_theme)
 
+                        with dpg.child_window(width=-1, height=-1) as upcoming_window:
+                            dpg.add_text("", tag="main_tab_upcoming_steps", wrap=0)
+                        with dpg.theme() as upcoming_theme:
+                            with dpg.theme_component(dpg.mvChildWindow):
+                                dpg.add_theme_style(dpg.mvStyleVar_WindowPadding, 6, 3)  # so 5 lines fit
+                        dpg.bind_item_theme(upcoming_window, upcoming_theme)
+
             # ===================== RIGHT: plot controls + plots =====================
             with dpg.child_window(tag="main_tab_plot_panel", width=600, height=800, border=False):
                 with dpg.group(tag="main_tab_plot_controls"):

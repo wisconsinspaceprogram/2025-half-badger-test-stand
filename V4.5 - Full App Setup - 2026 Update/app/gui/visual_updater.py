@@ -117,12 +117,6 @@ def update_thread():
                                     found = True
                                     break
 
-                for tag in pnid_data_tags:
-                    if tag in used_pnid_data_tags:
-                        dpg.show_item(tag)
-                    else:
-                        dpg.hide_item(tag)
-
                 # Deleting any disabled channels from the plots
                 for i in range(24):
                     if not ((i + 1) in active_channels) and dpg.does_item_exist(f"T7_CH{i+1}_main_plot"):
@@ -206,11 +200,6 @@ def update_thread():
                                     found = True
                                     break
 
-                for tag in pnid_data_tags:
-                    if tag in used_pnid_data_tags:
-                        dpg.show_item(tag)
-                    else:
-                        dpg.hide_item(tag)
 
                 # Deleting any disabled channels from the plots
                 for i in range(24):

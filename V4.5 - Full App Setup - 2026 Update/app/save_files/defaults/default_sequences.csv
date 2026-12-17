@@ -177,3 +177,10 @@ Wait,,,,0.0
 Close,IPA Main,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
+###
+DAQ Rate Test
+T7 Rate,,,,1000.0
+T7 Pro Rate,,,,1000.0
+Wait,,,,10.0
+T7 Rate,,,,10.0
+T7 Pro Rate,,,,10.0

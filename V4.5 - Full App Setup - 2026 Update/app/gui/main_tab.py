@@ -339,6 +339,13 @@ def build():
                             for tag in ["daq_status_T7", "daq_status_T7p", "daq_status_U6p"]:
                                 dpg.add_text("Not connected", tag=tag)
 
+                    with dpg.table(header_row=True, borders_innerV=True, borders_outerV=True, borders_outerH=True):
+                        for name in ["ECU Battery (2S)", "Valve Battery (3S)"]:
+                            dpg.add_table_column(label=name)
+                        with dpg.table_row():
+                            for tag in ["ecu_battery", "valve_battery"]:
+                                dpg.add_text("NA", tag=tag)
+
                     with dpg.group(horizontal=True):
                         dpg.add_text("Plot Lookback (s)")
                         dpg.add_input_float(default_value=30, width=100, min_value=1, max_value=300, max_clamped=True, format="%.1f", tag="main_tab_seconds_lookback")

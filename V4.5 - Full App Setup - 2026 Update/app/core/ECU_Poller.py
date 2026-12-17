@@ -19,6 +19,7 @@ ecu_char_read_buffer = ""
 ecu_valve_desired_states = [0] * 24
 ecu_valve_actual_states = [0] * 24
 ecu_battery_voltage = 0.0
+ecu_battery_time = 0.0  # when the last battery reading came in
 ecu_pyro_states = [0] * 2
 
 
@@ -227,6 +228,8 @@ def process_command(command: str):
     global ecu_valve_actual_states
     global ecu_command_read_buffer
     global ecu_command_read_buffer_times
+    global ecu_battery_voltage
+    global ecu_battery_time
 
     ecu_command_read_buffer.append(command)
     now = datetime.now()
@@ -259,6 +262,11 @@ def process_command(command: str):
         if len(info) == 24:
             for i_state in range(len(info)):
                 ecu_valve_actual_states[i_state] = int(info[i_state])
+
+    # Battery voltage from ECU, already corrected for its voltage divider
+    if command.startswith("{3,") and command.endswith("}"):
+        ecu_battery_voltage = float(command[3:-1])
+        ecu_battery_time = time.time()
 
     if command.startswith("{4,") and command.endswith("}"):
         info = command[3:-1].split(",")  # splits the 12 values
@@ -339,6 +347,9 @@ def get_actual_valve_states():
 
 
 def get_battery_voltage():
+    """None if there is no recent reading"""
+    if not ecu_connected or time.time() - ecu_battery_time > 3:
+        return None
     return ecu_battery_voltage
 
 

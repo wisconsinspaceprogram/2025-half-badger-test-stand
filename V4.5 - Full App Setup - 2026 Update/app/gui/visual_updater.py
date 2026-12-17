@@ -33,6 +33,43 @@ def measured_rate(poller):
     return round((len(samples) - 1) / (samples[-1][1] - samples[0][1]), 1)
 
 
+# LiPo colors, in volts per cell (4.2 is full)
+CELL_OK = 3.7
+CELL_LOW = 3.5
+
+
+def update_battery(tag, voltage, cells):
+    if voltage is None:
+        text, color = "NA", (150, 150, 150)
+    else:
+        text = f"{voltage:.2f} V"
+        if voltage / cells >= CELL_OK:
+            color = (0, 255, 0)
+        elif voltage / cells >= CELL_LOW:
+            color = (255, 200, 0)
+        else:
+            color = (255, 80, 80)
+    dpg.set_value(tag, text)
+    dpg.configure_item(tag, color=color)
+
+
+def get_valve_battery_voltage():
+    """Finds the "Valve Battery" voltage channel on whichever DAQ it's on. None if there isn't one with live data."""
+    for poller, connected in (
+        (T7_poller, T7_poller.T7_connected),
+        (T7_Pro_poller, T7_Pro_poller.T7_connected),
+        (U6_Pro_poller, U6_Pro_poller.U6_connected),
+    ):
+        if not connected or time.time() - poller.lastDataTime > 3:
+            continue
+        for channel, location in zip(poller.get_active_channels(), poller.get_sensor_locations()):
+            if "valve batt" in location.lower() and poller.get_unit(channel) == "V":
+                values = poller.get_data(1, channel)[1]  # averaged over 1 s so it doesn't jump around
+                if len(values) > 0:
+                    return 2 * sum(values) / len(values)  # read through a 50% voltage divider
+    return None
+
+
 def update_thread():
 
     last_main_plot_update = startTime
@@ -54,6 +91,8 @@ def update_thread():
                 update_daq_status("daq_status_T7p", T7_Pro_poller, T7_Pro_poller.T7_connected, T7_Pro_poller.cur_stream_scan_rate)
                 # The U6 is polled in a loop that runs a bit slower than its setting, so show the real rate
                 update_daq_status("daq_status_U6p", U6_Pro_poller, U6_Pro_poller.U6_connected, measured_rate(U6_Pro_poller))
+                update_battery("ecu_battery", ECU_Poller.get_battery_voltage(), 2)
+                update_battery("valve_battery", get_valve_battery_voltage(), 3)
 
                 # T7 Updater
                 active_channels = T7_poller.get_active_channels()

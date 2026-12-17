@@ -27,11 +27,12 @@ ecu_rs485_valve_percentages = [0] * 24  # creates list
 
 ecu_valve_locations = ["Not Connected"] * 24
 
-tx_file_lock = threading.Lock()
-rx_file_lock = threading.Lock()
+tx_file_lock = threading.RLock()
+rx_file_lock = threading.RLock()
 
 rx_file_name = ""
 tx_file_name = ""
+log_suffix = ""  # added to the log file names, set while a sequence is logging
 
 rs485_poll_enabled = True
 last_rs485_poll = time.time()
@@ -50,8 +51,8 @@ def update_log_names():
     this_file_dir = Path(__file__).parent
 
     t = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    rx_file_name = this_file_dir.parent / "logs" / f"{t}_ECU_RX.csv"
-    tx_file_name = this_file_dir.parent / "logs" / f"{t}_ECU_TX.csv"
+    rx_file_name = this_file_dir.parent / "logs" / f"{t}_ECU_RX{log_suffix}.csv"
+    tx_file_name = this_file_dir.parent / "logs" / f"{t}_ECU_TX{log_suffix}.csv"
 
 
 def write_headers():
@@ -66,6 +67,15 @@ def write_headers():
             for i in range(len(ecu_valve_locations)):
                 f.write(f"{i},{ecu_valve_locations[i]}\n")
             f.write("#======#\n")
+
+
+def start_new_log(suffix: str = ""):
+    """Start new RX and TX log files"""
+    global log_suffix
+    with tx_file_lock, rx_file_lock:  # so nothing is logged before the headers
+        log_suffix = suffix
+        update_log_names()
+        write_headers()
 
 
 def update_valve_locations(new_locations):

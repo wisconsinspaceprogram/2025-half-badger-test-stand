@@ -104,7 +104,7 @@ def callback_change_action(Sender, app_data, user_data):
         dpg.hide_item(custom_valve_tag)
         dpg.show_item(pyro_tag)
         dpg.hide_item(delay_tag)
-    elif combo_value == "Poll" or combo_value in sequence_executer.DAQ_CHECK_ACTIONS:
+    elif combo_value in ("Poll", "New Logs") or combo_value in sequence_executer.DAQ_CHECK_ACTIONS:
         dpg.hide_item(valve_tag)
         dpg.hide_item(custom_valve_tag)
         dpg.hide_item(pyro_tag)
@@ -240,7 +240,7 @@ def add_blank_sequence_row():
                 delay_tag = f"{step_tag}_delay_input"
 
                 dpg.add_combo(
-                    ["Open", "Close", "Fire", "Wait", "Poll"] + list(sequence_executer.DAQ_RATE_ACTIONS) + list(sequence_executer.DAQ_CHECK_ACTIONS),
+                    ["Open", "Close", "Fire", "Wait", "Poll", "New Logs"] + list(sequence_executer.DAQ_RATE_ACTIONS) + list(sequence_executer.DAQ_CHECK_ACTIONS),
                     width=150,
                     tag=combo_tag,
                     callback=callback_change_action,

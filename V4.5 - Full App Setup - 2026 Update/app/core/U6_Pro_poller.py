@@ -30,6 +30,8 @@ processed_buffer = []
 lastDataTime = time.time()
 file_lock = threading.Lock()
 save_file_name = ""
+new_log_requested = False
+log_suffix = ""  # added to the log file names, set while a sequence is logging
 stop_flag = threading.Event()
 
 
@@ -74,7 +76,15 @@ def update_log_name():
     global save_file_name
     this_file_dir = Path(__file__).parent
     t = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    save_file_name = this_file_dir.parent / "logs" / f"{t}_DAQ_U6.csv"
+    save_file_name = this_file_dir.parent / "logs" / f"{t}_DAQ_U6{log_suffix}.csv"
+
+
+def start_new_log(suffix: str = ""):
+    """Start a new log file after the sample being read now. Done by the polling thread so no data is cut off.
+    The suffix stays on every file after that too, until the next call."""
+    global new_log_requested, log_suffix
+    log_suffix = suffix
+    new_log_requested = True
 
 
 def write_headers():
@@ -149,7 +159,7 @@ def poll_sensors():
     """
     Poll all channels manually without streaming
     """
-    global processed_buffer, lastDataTime, U6_connected
+    global processed_buffer, lastDataTime, U6_connected, new_log_requested
 
     while not stop_flag.is_set():
         got_data_time = time.time()
@@ -207,7 +217,8 @@ def poll_sensors():
 
         # Rotate file if too big
         size_bytes = os.path.getsize(save_file_name)
-        if size_bytes > MAX_FILE_SIZE:
+        if size_bytes > MAX_FILE_SIZE or new_log_requested:
+            new_log_requested = False
             update_log_name()
             write_headers()
 

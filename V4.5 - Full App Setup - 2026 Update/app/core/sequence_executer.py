@@ -5,6 +5,7 @@ sequence is stepped through here and each step is sent as a normal command, exac
 manual buttons on the main tab. Wait steps are timed against the sequence start time, so small
 delays from sending commands don't add up over a long sequence.
 """
+import re
 import threading
 import time
 
@@ -91,6 +92,17 @@ DAQ_CHECK_ACTIONS = {
 }
 
 
+# ---------------------------------------------------------------- new log files step
+# The first New Logs step in a sequence starts files named ..._SEQUENCE_<sequence name>.csv and the
+# next one goes back to normal names. If there is no second one, that happens when the sequence ends.
+def start_new_logs(sequence_name: str = ""):
+    suffix = ""
+    if sequence_name:
+        suffix = "_SEQUENCE_" + re.sub(r"[^A-Za-z0-9]+", "-", sequence_name).strip("-")[:40]
+    for poller in (T7_poller, T7_Pro_poller, U6_Pro_poller, ECU_Poller):
+        poller.start_new_log(suffix)
+
+
 # ---------------------------------------------------------------- building the step list
 def _resolve_steps(sequence_steps):
     """Turn the saved steps into (action, target, seconds) tuples, checking every valve
@@ -119,6 +131,9 @@ def _resolve_steps(sequence_steps):
 
         elif action == "Poll":
             out.append(("Poll", 0, ""))
+
+        elif action == "New Logs":
+            out.append(("New Logs", "all DAQs + ECU", ""))
 
         elif action in DAQ_RATE_ACTIONS:
             rate_hz = float(delay_seconds or 0)
@@ -243,6 +258,7 @@ def _run(index, steps):
     print(f"[SEQUENCE] Started '{name}' ({len(steps)} steps)")
 
     t_step = time.time()
+    sequence_logs = False  # True while the log files are named after this sequence
     try:
         for i, (action, target, label) in enumerate(steps):
             if _cancel.is_set():
@@ -267,6 +283,9 @@ def _run(index, steps):
                 ECU_Poller.fire_pyro(target)
             elif action == "Poll":
                 ECU_Poller.poll_rs485()
+            elif action == "New Logs":
+                sequence_logs = not sequence_logs
+                start_new_logs(name if sequence_logs else "")
             elif action in DAQ_RATE_ACTIONS:
                 DAQ_RATE_ACTIONS[action](target)
             elif action in DAQ_CHECK_ACTIONS:
@@ -287,6 +306,11 @@ def _run(index, steps):
         active_sequence_step = -1
         active_sequence_length = 0
         ECU_Poller.set_poll_rs485(True)
+        if sequence_logs:
+            try:
+                start_new_logs()
+            except Exception as e:
+                print(f"[SEQUENCE] couldn't start new log files: {e}")
 
 
 def start_sequence_runner():

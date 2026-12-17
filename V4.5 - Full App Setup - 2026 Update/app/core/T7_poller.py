@@ -42,6 +42,8 @@ processed_buffer = []
 
 file_lock = threading.Lock()
 save_file_name = ""
+new_log_requested = False
+log_suffix = ""  # added to the log file names, set while a sequence is logging
 
 lastDataTime = time.time()
 
@@ -85,7 +87,17 @@ def update_log_name():
     this_file_dir = Path(__file__).parent
 
     t = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    save_file_name = this_file_dir.parent / "logs" / f"{t}_DAQ_T7.csv"
+    save_file_name = this_file_dir.parent / "logs" / f"{t}_DAQ_T7{log_suffix}.csv"
+    while save_file_name.exists():  # already used this second
+        save_file_name = save_file_name.with_stem(save_file_name.stem + "_2")
+
+
+def start_new_log(suffix: str = ""):
+    """Start a new log file after the batch being read now. Done by the polling thread so no data is cut off.
+    The suffix stays on every file after that too, until the next call."""
+    global new_log_requested, log_suffix
+    log_suffix = suffix
+    new_log_requested = True
 
 
 def write_headers():
@@ -347,6 +359,7 @@ def start_polling():
 
 def process_data(read_data):
     global lastDataTime
+    global new_log_requested
     global processed_buffer
 
     # Read data of form:
@@ -392,7 +405,8 @@ def process_data(read_data):
 
     size_bytes = os.path.getsize(save_file_name)
 
-    if size_bytes > MAX_FILE_SIZE:
+    if size_bytes > MAX_FILE_SIZE or new_log_requested:
+        new_log_requested = False
         update_log_name()
         write_headers()
 

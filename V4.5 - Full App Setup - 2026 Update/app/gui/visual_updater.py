@@ -6,6 +6,7 @@ from core import T7_poller, T7_Pro_poller, U6_Pro_poller, ECU_Poller, sequence_e
 from gui import main_tab
 
 startTime = time.time()
+closing = False  # set by main.py, this has to stop before Dear PyGui does or the app crashes while closing
 
 
 def sigfig_round(x, sig):
@@ -77,7 +78,7 @@ def update_thread():
     last_sensor_config_update = startTime
 
     main_thread = threading.main_thread()
-    while main_thread.is_alive():
+    while main_thread.is_alive() and not closing:
 
         cur_time = time.time()
         if dpg.get_value("main_tab"):

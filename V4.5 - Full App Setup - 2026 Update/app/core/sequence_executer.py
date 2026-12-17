@@ -5,9 +5,11 @@ sequence is stepped through here and each step is sent as a normal command, exac
 manual buttons on the main tab. Wait steps are timed against the sequence start time, so small
 delays from sending commands don't add up over a long sequence.
 """
+import csv
 import re
 import threading
 import time
+from pathlib import Path
 
 from core import ECU_Poller, T7_poller, T7_Pro_poller, U6_Pro_poller
 
@@ -101,6 +103,19 @@ def start_new_logs(sequence_name: str = ""):
         suffix = "_SEQUENCE_" + re.sub(r"[^A-Za-z0-9]+", "-", sequence_name).strip("-")[:40]
     for poller in (T7_poller, T7_Pro_poller, U6_Pro_poller, ECU_Poller):
         poller.start_new_log(suffix)
+
+
+# ---------------------------------------------------------------- event log for the Data tab
+# One file per day: unix time, sequence name, event, detail. Written after the sequence is over so
+# that the disk can't slow down a step.
+def _save_events(name, events):
+    try:
+        day = time.strftime("%Y-%m-%d", time.localtime(events[0][0]))
+        path = Path(__file__).parent.parent / "logs" / f"{day}_SEQ_EVENTS.csv"
+        with open(path, "a", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerows([t, name, event, detail] for t, event, detail in events)
+    except Exception as e:
+        print(f"[SEQUENCE] couldn't save the event log: {e}")
 
 
 # ---------------------------------------------------------------- building the step list
@@ -259,6 +274,8 @@ def _run(index, steps):
 
     t_step = time.time()
     sequence_logs = False  # True while the log files are named after this sequence
+    events = [(t_step, "START", "")]
+    result = ("CANCELLED", "")
     try:
         for i, (action, target, label) in enumerate(steps):
             if _cancel.is_set():
@@ -293,14 +310,19 @@ def _run(index, steps):
                 if problem:
                     abort_message = f"ABORTED at step {i + 1}/{len(steps)}: {action}\n{problem}"
                     print(f"[SEQUENCE] '{name}' {abort_message}")
+                    result = ("ABORTED", abort_message.replace("\n", ", "))
                     return
+            events.append((time.time(), "STEP", f"{i + 1}. {action} {label or target}"))
             print(f"[SEQUENCE] step {i + 1}/{len(steps)}: {action} {label or target}")
 
+        result = ("FINISHED", "")
         print(f"[SEQUENCE] '{name}' finished")
     except Exception as e:
         abort_message = f"ABORTED at step {active_sequence_step}/{len(steps)}\nError, see console"
         print(f"[SEQUENCE] '{name}' stopped by an error: {e}")
+        result = ("ABORTED", f"step {active_sequence_step}, error: {e}")
     finally:
+        events.append((time.time(), *result))
         active_steps = []
         active_sequence_index = -1
         active_sequence_step = -1
@@ -311,6 +333,7 @@ def _run(index, steps):
                 start_new_logs()
             except Exception as e:
                 print(f"[SEQUENCE] couldn't start new log files: {e}")
+        _save_events(name, events)
 
 
 def start_sequence_runner():

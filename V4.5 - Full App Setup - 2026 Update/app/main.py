@@ -2,7 +2,7 @@ import sys
 import threading
 import time
 import dearpygui.dearpygui as dpg
-from gui import tabs, visual_updater, main_tab
+from gui import tabs, visual_updater, main_tab, data_tab
 from core import T7_poller, T7_Pro_poller, U6_Pro_poller, ECU_Poller, sequence_executer
 
 # --- Display scaling --------------------------------------------------------
@@ -81,7 +81,12 @@ def main():
     threading.Thread(target=sequence_executer.start_sequence_runner, daemon=False).start()
 
     # Starting the GUI update poller that retrives data from the backend and updates the GUI labels and plots
-    threading.Thread(target=visual_updater.update_thread, daemon=False).start()
+    visual_thread = threading.Thread(target=visual_updater.update_thread, daemon=False)
+    visual_thread.start()
+
+    # Loads and draws old logs, only does something while the Data tab is open
+    data_thread = threading.Thread(target=data_tab.update_thread, daemon=False)
+    data_thread.start()
 
     # Running the GUI:
     dpg.setup_dearpygui()
@@ -95,6 +100,10 @@ def main():
     dpg.set_frame_callback(5, main_tab.on_viewport_resize)
     dpg.maximize_viewport()
     dpg.start_dearpygui()
+    data_tab.close()
+    visual_updater.closing = True
+    data_thread.join(timeout=5)
+    visual_thread.join(timeout=5)
     dpg.destroy_context()
 
 

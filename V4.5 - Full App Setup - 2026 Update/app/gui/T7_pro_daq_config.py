@@ -8,7 +8,7 @@ save_config_data = ""
 
 def get_sensor_type_list():
     # Callback to core logic to get programmed sensor types
-    return ["Pressure Transducer", "Thermocouple Type T", "Thermocouple Type K", "Load Cell", "Voltage"]
+    return ["Pressure Transducer", "Thermocouple Type T", "Thermocouple Type K", "Load Cell", "Voltage", "Voltage (Slow)"]
 
 
 def get_sensor_type(channel: int):

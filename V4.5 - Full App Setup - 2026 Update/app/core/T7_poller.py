@@ -371,8 +371,13 @@ def process_data(read_data):
     #  ]
 
     num_sensors = len(read_data) - 1  # the last one is the CJ temp channel
-    if num_sensors != len(daq_channel_numbers):
-        return  # leftover batch from before the channels were changed
+    if (cur_stream_daq_sensor_numbers, cur_stream_daq_sensor_types, cur_stream_daq_sensor_locations, cur_stream_daq_mappings) != (
+        daq_channel_numbers,
+        daq_sensor_types,
+        daq_sensor_locations,
+        daq_mappings,
+    ) or num_sensors != len(daq_channel_numbers):
+        return  # leftover batch from before the settings were changed, it would be logged with the wrong labels
 
     # Cold junction approx temp in C
     cold_junction = mean(read_data[-1]) * -92.6 + 467.6 - 273.15

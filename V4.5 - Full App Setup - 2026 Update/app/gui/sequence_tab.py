@@ -92,8 +92,13 @@ def callback_change_action(Sender, app_data, user_data):
     delay_tag = f"{user_data}_delay_input"
 
     combo_value = dpg.get_value(combo_tag)
-    # The DAQ rate steps reuse the delay input box as their rate input
-    dpg.configure_item(delay_tag, label="Hz" if combo_value in sequence_executer.DAQ_RATE_ACTIONS else "Seconds")
+    # The DAQ rate and check steps reuse the delay input box for their rate / time limit
+    delay_label = "Seconds"
+    if combo_value in sequence_executer.DAQ_RATE_ACTIONS:
+        delay_label = "Hz"
+    elif combo_value in sequence_executer.DAQ_CHECK_ACTIONS:
+        delay_label = "Seconds max"
+    dpg.configure_item(delay_tag, label=delay_label)
     if combo_value == "Open" or combo_value == "Close":
         dpg.show_item(valve_tag)
         dpg.show_item(custom_valve_tag)
@@ -240,7 +245,7 @@ def add_blank_sequence_row():
                 delay_tag = f"{step_tag}_delay_input"
 
                 dpg.add_combo(
-                    ["Open", "Close", "Fire", "Wait", "Poll"] + list(sequence_executer.DAQ_RATE_ACTIONS),
+                    ["Open", "Close", "Fire", "Wait", "Poll"] + list(sequence_executer.DAQ_RATE_ACTIONS) + list(sequence_executer.DAQ_CHECK_ACTIONS),
                     width=150,
                     tag=combo_tag,
                     callback=callback_change_action,

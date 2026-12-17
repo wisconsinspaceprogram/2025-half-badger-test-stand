@@ -317,6 +317,16 @@ def build():
                             dpg.add_text("xx/102", tag="main_tab_step_number")
                             dpg.add_text("for 12.1s", tag="main_tab_step_time_left")
 
+                        # Red banner, click to dismiss
+                        dpg.add_button(
+                            tag="main_tab_abort_banner", width=-1, height=44, show=False, callback=sequence_executer.clear_abort_message
+                        )
+                        with dpg.theme() as abort_theme:
+                            with dpg.theme_component(dpg.mvButton):
+                                for color in [dpg.mvThemeCol_Button, dpg.mvThemeCol_ButtonHovered, dpg.mvThemeCol_ButtonActive]:
+                                    dpg.add_theme_color(color, (200, 0, 0))
+                        dpg.bind_item_theme("main_tab_abort_banner", abort_theme)
+
             # ===================== RIGHT: plot controls + plots =====================
             with dpg.child_window(tag="main_tab_plot_panel", width=600, height=800, border=False):
                 with dpg.group(tag="main_tab_plot_controls"):

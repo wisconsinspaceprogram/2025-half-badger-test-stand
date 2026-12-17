@@ -417,6 +417,8 @@ def update_thread():
                     "main_tab_step_time_left",
                     f"for {sequence_executer.get_time_till_next_step():0.1f}s",
                 )
+                abort_message = sequence_executer.abort_message
+                dpg.configure_item("main_tab_abort_banner", label=abort_message, show=abort_message != "")
 
         if dpg.get_value("sensor_config_tab"):
             if cur_time - last_sensor_config_update > 0.1:

@@ -23,6 +23,7 @@ active_sequence_index = -1
 active_sequence_step = -1
 active_sequence_length = 0
 next_step_time = 0.0
+abort_message = ""         # shown in red on the Home tab until the next start or a click
 
 
 def update_sequence_steps(new_sequnces):
@@ -70,6 +71,20 @@ DAQ_RATE_ACTIONS = {
 }
 
 
+# ---------------------------------------------------------------- DAQ connection check steps
+# A T7 only counts as connected once its stream is running at the latest requested rate
+def _T7_ready(poller):
+    return poller.T7_connected and poller.cur_stream_scan_rate == poller.scan_rate
+
+
+# Step name in the dropdown -> (poller, function that returns True when it's connected)
+DAQ_CHECK_ACTIONS = {
+    "Check T7": (T7_poller, lambda: _T7_ready(T7_poller)),
+    "Check T7 Pro": (T7_Pro_poller, lambda: _T7_ready(T7_Pro_poller)),
+    "Check U6 Pro": (U6_Pro_poller, lambda: U6_Pro_poller.U6_connected),
+}
+
+
 # ---------------------------------------------------------------- building the step list
 def _resolve_steps(sequence_steps):
     """Turn the saved steps into (action, target, seconds) tuples, checking every valve
@@ -105,6 +120,12 @@ def _resolve_steps(sequence_steps):
                 raise ValueError(f"step {i + 1}: '{action}' needs a rate above 0 Hz")
             out.append((action, rate_hz, f"{rate_hz:g} Hz"))
 
+        elif action in DAQ_CHECK_ACTIONS:
+            timeout = float(delay_seconds or 0)
+            if timeout < 1:
+                raise ValueError(f"step {i + 1}: '{action}' needs at least 1 second to check for new data")
+            out.append((action, timeout, "passed"))
+
         else:
             raise ValueError(f"step {i + 1}: unsupported action '{action}'")
     return out
@@ -113,7 +134,7 @@ def _resolve_steps(sequence_steps):
 # ---------------------------------------------------------------- called from the GUI
 def run_sequence(sequence_index: int):
     """Start the sequence now. Returns False (and prints why) if it can't start."""
-    global _pending
+    global _pending, abort_message
     if is_running():
         print("[SEQUENCE] A sequence is already running. Cancel it first.")
         return False
@@ -132,6 +153,7 @@ def run_sequence(sequence_index: int):
         print("[SEQUENCE] Sequence is empty.")
         return False
 
+    abort_message = ""
     _cancel.clear()
     with _lock:
         _pending = (sequence_index, steps)
@@ -150,6 +172,11 @@ def cancel_sequence(*_):
     if is_running():
         print("[SEQUENCE] Cancel requested.")
     _cancel.set()
+
+
+def clear_abort_message(*_):
+    global abort_message
+    abort_message = ""
 
 
 def get_sequence_step():
@@ -178,8 +205,23 @@ def _wait_until(deadline):
         time.sleep(min(0.01, left))
 
 
+def _wait_for_daq(action, deadline):
+    """Wait until the DAQ is connected AND new data has come in since. Returns False on timeout or cancel."""
+    poller, is_connected = DAQ_CHECK_ACTIONS[action]
+    connected_since = None
+    while time.time() < deadline and not _cancel.is_set():
+        if not is_connected():
+            connected_since = None
+        elif connected_since is None:
+            connected_since = time.time()
+        elif poller.lastDataTime > connected_since:
+            return True
+        time.sleep(0.01)
+    return False
+
+
 def _run(index, steps):
-    global active_sequence_index, active_sequence_step, active_sequence_length, next_step_time
+    global active_sequence_index, active_sequence_step, active_sequence_length, next_step_time, abort_message
 
     name = sequence_names[index] if index < len(sequence_names) else str(index)
     active_sequence_index = index
@@ -214,10 +256,22 @@ def _run(index, steps):
                 ECU_Poller.poll_rs485()
             elif action in DAQ_RATE_ACTIONS:
                 DAQ_RATE_ACTIONS[action](target)
+            elif action in DAQ_CHECK_ACTIONS:
+                check_start = time.time()
+                next_step_time = check_start + target
+                if not _wait_for_daq(action, next_step_time):
+                    if _cancel.is_set():
+                        print(f"[SEQUENCE] '{name}' cancelled during step {i + 1}")
+                    else:
+                        abort_message = f"ABORTED at step {i + 1}/{len(steps)}: {action}\nNo data within {target:g} s"
+                        print(f"[SEQUENCE] '{name}' {abort_message}")
+                    return
+                t_step += time.time() - check_start  # so a Wait after this still lasts its full time
             print(f"[SEQUENCE] step {i + 1}/{len(steps)}: {action} {label or target}")
 
         print(f"[SEQUENCE] '{name}' finished")
     except Exception as e:
+        abort_message = f"ABORTED at step {active_sequence_step}/{len(steps)}\nError, see console"
         print(f"[SEQUENCE] '{name}' stopped by an error: {e}")
     finally:
         active_sequence_index = -1

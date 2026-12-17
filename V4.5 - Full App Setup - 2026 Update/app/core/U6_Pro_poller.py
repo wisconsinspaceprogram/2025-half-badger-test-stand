@@ -98,7 +98,14 @@ def write_headers():
 
 def update_config(active_channel_numbers, active_sensor_types, mapping_data, active_sensor_locations, newScanRate):
     global daq_channel_numbers, daq_sensor_types, daq_sensor_locations, daq_mappings, processed_buffer, scan_rate
-    processed_buffer = []
+    # A scan rate change on its own keeps the plotted data
+    if (daq_channel_numbers, daq_sensor_types, daq_sensor_locations, daq_mappings) != (
+        active_channel_numbers,
+        active_sensor_types,
+        active_sensor_locations,
+        mapping_data,
+    ):
+        processed_buffer = []
     daq_channel_numbers = active_channel_numbers
     daq_sensor_types = active_sensor_types
     daq_sensor_locations = active_sensor_locations

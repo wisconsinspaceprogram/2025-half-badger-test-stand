@@ -121,8 +121,14 @@ def update_config(
     global processed_buffer
     global scan_rate
 
-    # if daq_channel_numbers != active_channel_numbers and daq_sensor_types != active_sensor_types:
-    processed_buffer = []
+    # A scan rate change on its own keeps the plotted data
+    if (daq_channel_numbers, daq_sensor_types, daq_sensor_locations, daq_mappings) != (
+        active_channel_numbers,
+        active_sensor_types,
+        active_sensor_locations,
+        mapping_data,
+    ):
+        processed_buffer = []
 
     daq_channel_numbers = active_channel_numbers
     daq_sensor_types = active_sensor_types
@@ -299,7 +305,14 @@ def start_polling():
                     ):
 
                         T7_connected = False  # This forces the device to re-connect and re-configure
-                        processed_buffer = []
+                        # A scan rate change on its own keeps the plotted data
+                        if (cur_stream_daq_sensor_types, cur_stream_daq_sensor_numbers, cur_stream_daq_sensor_locations, cur_stream_daq_mappings) != (
+                            daq_sensor_types,
+                            daq_channel_numbers,
+                            daq_sensor_locations,
+                            daq_mappings,
+                        ):
+                            processed_buffer = []
 
                     else:
                         ret = stream_read(T7)

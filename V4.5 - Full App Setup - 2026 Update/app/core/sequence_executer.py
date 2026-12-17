@@ -13,8 +13,6 @@ from core import ECU_Poller, T7_poller, T7_Pro_poller, U6_Pro_poller
 sequence_names = []
 sequences = []
 
-HARDCODED_SEQUENCE_SENTINEL = -2
-
 _lock = threading.Lock()
 _pending = None            # (index, resolved steps) waiting for the runner thread
 _cancel = threading.Event()
@@ -165,14 +163,6 @@ def run_sequence(sequence_index: int):
     return True
 
 
-def start_hardcoded_launch_sequence():
-    # The V4 ECU had a launch sequence built into its firmware (command 33). The V4.5 ECU
-    # firmware doesn't, so there is nothing to start.
-    print("[SEQUENCE] The V4.5 ECU firmware has no built-in launch sequence. "
-          "Make it a sequence on the Sequences tab and run it with Start instead.")
-    return False
-
-
 def cancel_sequence(*_):
     if is_running():
         print("[SEQUENCE] Cancel requested.")
@@ -198,8 +188,8 @@ def get_time_till_next_step():
     return 0
 
 
-def get_upcoming_steps(selected_index, count=5):
-    """Text for the Home tab: the current step and the ones after it, with the time until each starts.
+def get_upcoming_steps(selected_index):
+    """Text for the Home tab: the current step and all the ones after it, with the time until each starts.
     When nothing is running, previews the selected sequence from its first step."""
     steps = active_steps
     running = len(steps) > 0
@@ -214,7 +204,7 @@ def get_upcoming_steps(selected_index, count=5):
 
     lines = []
     seconds = 0.0
-    for i, (action, target, label) in enumerate(steps[first : first + count]):
+    for i, (action, target, label) in enumerate(steps[first:]):
         if action == "Wait":
             text = f"Wait {target:g} s"
         elif action == "Fire":

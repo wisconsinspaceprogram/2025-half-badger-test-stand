@@ -12,7 +12,7 @@ possible_sensor_locations = []
 # Layout tuning
 #
 # Nothing on this tab uses absolute screen positions any more. The tab is three
-# columns (valves | P&ID + console/pyro/sequence | plots) whose sizes are worked
+# columns (valves + pyro | P&ID + console/sequence | plots) whose sizes are worked
 # out from the current window size in on_viewport_resize(). That way it fits on
 # any monitor and at any Windows display scaling (100%, 125%, 150%...).
 # ---------------------------------------------------------------------------
@@ -21,8 +21,9 @@ VALVE_COL_FRAC = 0.21      # share of the width for the valve table
 PLOT_COL_FRAC = 0.33       # share of the width for the plots
 VALVE_COL_MIN, VALVE_COL_MAX = 300, 400
 PLOT_COL_MIN, PLOT_COL_MAX = 340, 800
-CONTROL_COL_W = 270        # pyro + sequence panel beside the ECU console
-BOTTOM_ROW_MIN, BOTTOM_ROW_MAX = 260, 360  # ECU console / pyro / sequence row height
+CONTROL_COL_W = 270        # sequence panel beside the ECU console
+PYRO_PANEL_H = 96          # pyro panel under the valve table
+BOTTOM_ROW_MIN, BOTTOM_ROW_MAX = 260, 360  # ECU console / sequence row height
 PNID_MAX_SCALE = 1.6       # don't blow the P&ID up past this on very big screens
 PLOT_MIN_H = 140
 
@@ -72,10 +73,7 @@ def callback_start_sequence(sender, app_data, user_data):
 
     index = sequence_executer.get_names().index(selected_sequence)
     sequence_executer.run_sequence(index)
-
-
-def callback_start_hardcoded_launch_sequence(sender, app_data, user_data):
-    sequence_executer.start_hardcoded_launch_sequence()
+    dpg.set_y_scroll("main_tab_upcoming_window", 0)  # back to the current step
 
 
 def callback_stop_sequence():
@@ -127,9 +125,10 @@ def on_viewport_resize(sender=None, app_data=None, user_data=None):
     center_w = max(CONTROL_COL_W + 250 + GAP, avail_w - valve_w - plot_w - 2 * GAP)
 
     # --- left: valve table (scrolls if the screen is short) ---
-    dpg.configure_item("main_tab_valve_panel", width=valve_w, height=avail_h)
+    dpg.configure_item("main_tab_valve_panel", width=valve_w, height=avail_h - PYRO_PANEL_H - GAP)
+    dpg.configure_item("main_tab_pyro_panel", width=valve_w)
 
-    # --- centre: P&ID on top, console / pyro / sequence below ---
+    # --- centre: P&ID on top, console / sequence below ---
     bottom_h = _clamp(int(avail_h * 0.32), BOTTOM_ROW_MIN, BOTTOM_ROW_MAX)
     pnid_h = max(200, avail_h - bottom_h - GAP)
     scale = min(center_w, pnid_h) / pnid_setups.PNID_BASE_SIZE
@@ -171,53 +170,85 @@ def build():
         # The sizes given here are only starting values; on_viewport_resize() sets the real ones.
         with dpg.group(horizontal=True, horizontal_spacing=GAP, tag="main_tab_columns"):
 
-            # ===================== LEFT: valve table =====================
-            with dpg.child_window(tag="main_tab_valve_panel", width=350, height=800, border=False):
-                with dpg.table(
-                    header_row=True,
-                    row_background=True,
-                    borders_innerH=True,
-                    borders_outerH=True,
-                    borders_innerV=True,
-                    borders_outerV=True,
-                    policy=dpg.mvTable_SizingFixedFit,
-                    scrollY=True,
-                    freeze_rows=1,
-                    width=-1,
-                    height=-1,
-                ):
-                    # Buttons/icons keep their natural width; "Location" absorbs whatever space is left
-                    dpg.add_table_column(label="#")
-                    dpg.add_table_column(label="Location", width_stretch=True)
-                    dpg.add_table_column(label="Open")
-                    dpg.add_table_column(label="Close")
-                    dpg.add_table_column(label="Status")
-                    dpg.add_table_column(label="%")
+            # ===================== LEFT: valve table + pyro =====================
+            with dpg.group():
+                with dpg.child_window(tag="main_tab_valve_panel", width=350, height=800, border=False):
+                    with dpg.table(
+                        header_row=True,
+                        row_background=True,
+                        borders_innerH=True,
+                        borders_outerH=True,
+                        borders_innerV=True,
+                        borders_outerV=True,
+                        policy=dpg.mvTable_SizingFixedFit,
+                        scrollY=True,
+                        freeze_rows=1,
+                        width=-1,
+                        height=-1,
+                    ):
+                        # Buttons/icons keep their natural width; "Location" absorbs whatever space is left
+                        dpg.add_table_column(label="#")
+                        dpg.add_table_column(label="Location", width_stretch=True)
+                        dpg.add_table_column(label="Open")
+                        dpg.add_table_column(label="Close")
+                        dpg.add_table_column(label="Status")
+                        dpg.add_table_column(label="%")
 
-                    for i in range(0, 24):
-                        with dpg.table_row():
-                            dpg.add_text(str(i))
-                            dpg.add_text("Valve " + str(i), tag="valve_loc_" + str(i))
-                            dpg.add_button(label="Open", tag=f"valve_open_button_{i}", callback=callback_open_valve, user_data=i)
-                            dpg.add_button(label="Close", tag=f"valve_close_button_{i}", callback=callback_close_valve, user_data=i)
-                            with dpg.drawlist(45, 20):
-                                dpg.draw_rectangle(
-                                    (0, 0),
-                                    (20, 20),
-                                    color=(0, 255, 0, 150),
-                                    fill=(0, 255, 0, 150),
-                                    tag=f"valve_desired_icon_{i}",
-                                )
-                                dpg.draw_circle(
-                                    (34, 10),
-                                    radius=10,
-                                    color=(255, 0, 0, 150),
-                                    fill=(255, 0, 0, 150),
-                                    tag=f"valve_actual_icon_{i}",
-                                )
-                            dpg.add_text("0%", tag=f"rs485_valve_{i}")
+                        for i in range(0, 24):
+                            with dpg.table_row():
+                                dpg.add_text(str(i))
+                                dpg.add_text("Valve " + str(i), tag="valve_loc_" + str(i))
+                                dpg.add_button(label="Open", tag=f"valve_open_button_{i}", callback=callback_open_valve, user_data=i)
+                                dpg.add_button(label="Close", tag=f"valve_close_button_{i}", callback=callback_close_valve, user_data=i)
+                                with dpg.drawlist(45, 20):
+                                    dpg.draw_rectangle(
+                                        (0, 0),
+                                        (20, 20),
+                                        color=(0, 255, 0, 150),
+                                        fill=(0, 255, 0, 150),
+                                        tag=f"valve_desired_icon_{i}",
+                                    )
+                                    dpg.draw_circle(
+                                        (34, 10),
+                                        radius=10,
+                                        color=(255, 0, 0, 150),
+                                        fill=(255, 0, 0, 150),
+                                        tag=f"valve_actual_icon_{i}",
+                                    )
+                                dpg.add_text("0%", tag=f"rs485_valve_{i}")
 
-            # ===================== CENTRE: P&ID + console / pyro / sequence =====================
+                # ---- Pyro controls ----
+                with dpg.child_window(tag="main_tab_pyro_panel", width=350, height=PYRO_PANEL_H, border=False):
+                    dpg.add_checkbox(label="Arm Pyro Channels", callback=arm_pyro_channels)
+                    with dpg.table(
+                        header_row=True,
+                        row_background=True,
+                        borders_innerH=True,
+                        borders_outerH=True,
+                        borders_innerV=True,
+                        borders_outerV=True,
+                        policy=dpg.mvTable_SizingStretchProp,
+                        width=-1,
+                    ):
+                        dpg.add_table_column(label="Name", init_width_or_weight=0.3)
+                        dpg.add_table_column(label="Fire", init_width_or_weight=0.2)
+                        dpg.add_table_column(label="Status", init_width_or_weight=0.25)
+
+                        for i in range(2):
+                            with dpg.table_row():
+                                dpg.add_text(f"Pyro {i}")
+                                dpg.add_button(label="Fire", tag=f"pyro_fire_button_{i}", callback=callback_fire_pyro, user_data=i)
+                                with dpg.drawlist(40, 20):
+                                    dpg.draw_rectangle(
+                                        (10, 0),
+                                        (30, 20),
+                                        color=(255, 0, 0, 150),
+                                        fill=(255, 0, 0, 150),
+                                        tag=f"pyro_status_icon_{i}",
+                                    )
+                    arm_pyro_channels(None, False, None)
+
+            # ===================== CENTRE: P&ID + console / sequence =====================
             with dpg.group(tag="main_tab_center_column"):
                 with dpg.child_window(tag="main_tab_pnid_panel", width=700, height=700, border=False, no_scrollbar=True):
                     # Build the desired PNID setup (positions are relative to this panel)
@@ -261,46 +292,8 @@ def build():
                             tag="main_tab_ecu_sent_commands",
                         )
 
-                    # ---- Pyro + sequence controls ----
+                    # ---- Sequence controls ----
                     with dpg.child_window(tag="main_tab_control_panel", width=CONTROL_COL_W, height=300, border=False):
-                        dpg.add_checkbox(label="Arm Pyro Channels", callback=arm_pyro_channels)
-                        with dpg.table(
-                            header_row=True,
-                            row_background=True,
-                            borders_innerH=True,
-                            borders_outerH=True,
-                            borders_innerV=True,
-                            borders_outerV=True,
-                            policy=dpg.mvTable_SizingStretchProp,
-                            width=-1,
-                        ):
-                            dpg.add_table_column(label="Name", init_width_or_weight=0.3)
-                            dpg.add_table_column(label="Fire", init_width_or_weight=0.2)
-                            dpg.add_table_column(label="Status", init_width_or_weight=0.25)
-
-                            for i in range(2):
-                                with dpg.table_row():
-                                    dpg.add_text(f"Pyro {i}")
-                                    dpg.add_button(label="Fire", tag=f"pyro_fire_button_{i}", callback=callback_fire_pyro, user_data=i)
-                                    with dpg.drawlist(40, 20):
-                                        dpg.draw_rectangle(
-                                            (10, 0),
-                                            (30, 20),
-                                            color=(255, 0, 0, 150),
-                                            fill=(255, 0, 0, 150),
-                                            tag=f"pyro_status_icon_{i}",
-                                        )
-                        arm_pyro_channels(None, False, None)
-
-                        dpg.add_spacer(height=4)
-                        dpg.add_separator()
-                        dpg.add_spacer(height=4)
-
-                        dpg.add_button(
-                            label="Execute Launch Sequence",
-                            width=-1,
-                            callback=callback_start_hardcoded_launch_sequence,
-                        )  # button for hardcoded sequence
                         dpg.add_text("Run Sequence:")
                         dpg.add_combo(["x", "s"], width=-1, tag="main_tab_sequence_select")
                         with dpg.group(horizontal=True):
@@ -327,12 +320,12 @@ def build():
                                     dpg.add_theme_color(color, (200, 0, 0))
                         dpg.bind_item_theme("main_tab_abort_banner", abort_theme)
 
-                        with dpg.child_window(width=-1, height=-1) as upcoming_window:
+                        with dpg.child_window(tag="main_tab_upcoming_window", width=-1, height=-1):
                             dpg.add_text("", tag="main_tab_upcoming_steps", wrap=0)
                         with dpg.theme() as upcoming_theme:
                             with dpg.theme_component(dpg.mvChildWindow):
-                                dpg.add_theme_style(dpg.mvStyleVar_WindowPadding, 6, 3)  # so 5 lines fit
-                        dpg.bind_item_theme(upcoming_window, upcoming_theme)
+                                dpg.add_theme_style(dpg.mvStyleVar_WindowPadding, 6, 3)
+                        dpg.bind_item_theme("main_tab_upcoming_window", upcoming_theme)
 
             # ===================== RIGHT: plot controls + plots =====================
             with dpg.child_window(tag="main_tab_plot_panel", width=600, height=800, border=False):

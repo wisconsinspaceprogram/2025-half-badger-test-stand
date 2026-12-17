@@ -341,13 +341,11 @@ def build():
 
                     with dpg.group(horizontal=True):
                         dpg.add_text("Plot Lookback (s)")
-                        dpg.add_input_float(default_value=30, width=100, min_value=1, format="%.1f", tag="main_tab_seconds_lookback")
+                        dpg.add_input_float(default_value=30, width=100, min_value=1, max_value=300, max_clamped=True, format="%.1f", tag="main_tab_seconds_lookback")
                     with dpg.group(horizontal=True):
                         dpg.add_button(label="30 sec", callback=set_lookback_value, user_data=30)
                         dpg.add_button(label="1 min", callback=set_lookback_value, user_data=60)
                         dpg.add_button(label="5 min", callback=set_lookback_value, user_data=300)
-                        dpg.add_button(label="30 min", callback=set_lookback_value, user_data=1800)
-                        dpg.add_button(label="1 hr", callback=set_lookback_value, user_data=3600)
 
                     with dpg.group(horizontal=True):
                         dpg.add_checkbox(label="Autofit Graphs", default_value=True, callback=set_plot_autofit)

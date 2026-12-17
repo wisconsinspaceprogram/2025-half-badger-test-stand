@@ -215,11 +215,19 @@ def start_ecu_communication():
 def process_command(command: str):
     global ecu_valve_desired_states
     global ecu_valve_actual_states
+    global ecu_command_read_buffer
+    global ecu_command_read_buffer_times
 
     ecu_command_read_buffer.append(command)
     now = datetime.now()
     command_recieved_time = now.strftime("%H:%M:") + f"{now.second}.{now.microsecond // 10000:02d}"
     ecu_command_read_buffer_times.append(command_recieved_time)
+
+    # Only the newest are shown on the Home tab, all of them are in the log file
+    if len(ecu_command_read_buffer) > 100:
+        ecu_command_read_buffer = ecu_command_read_buffer[-100:]
+    if len(ecu_command_read_buffer_times) > 100:
+        ecu_command_read_buffer_times = ecu_command_read_buffer_times[-100:]
 
     try:
         with rx_file_lock:
@@ -304,7 +312,10 @@ def get_last_recieved_commands(n: int):
     if length == 0:
         return []
     for i in range(min(n, length)):
-        out.append((ecu_command_read_buffer[length - 1 - i], ecu_command_read_buffer_times[length - 1 - i]))
+        try:
+            out.append((ecu_command_read_buffer[length - 1 - i], ecu_command_read_buffer_times[length - 1 - i]))
+        except IndexError:
+            pass  # trimmed while reading
 
     return out
 

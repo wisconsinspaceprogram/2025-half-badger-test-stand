@@ -7,6 +7,7 @@ from labjack import ljm
 from labjack.ljm import ljm as _ljm_internal
 import ctypes
 import time
+import numpy as np
 from statistics import mean
 import threading
 from thermocouples_reference import thermocouples
@@ -18,8 +19,7 @@ tc_K = thermocouples["K"]
 
 SERIAL_NUMBER = 470022092
 
-MAX_BUFFER_SIZE = 1_000_000  # Max number of samples to keep in memory for plotting
-MAX_FILE_SIZE = 10_000_000  # Max size of log file in bytes
+MAX_FILE_SIZE = 20_000_000  # Max size of log file in bytes
 
 # Variables for the T7
 daq_channel_numbers = [1, 2]
@@ -357,85 +357,42 @@ def process_data(read_data):
     #     [chanN_sample0, chanN_sample1...]
     #  ]
 
-    # Empty buffer to fill with samples of form:
-    #  [
-    #     [[[chan0_sample0, chan1_sample0, chan2_sample0], time]]
-    #     [[[chan0_sample1, chan1_sample1, chan2_sample1], time]]
-    #  ]
-    processed_samples = [[[0] * len(read_data), 0] for _ in range(len(read_data[0]))]
+    num_sensors = len(read_data) - 1  # the last one is the CJ temp channel
+    if num_sensors != len(daq_channel_numbers):
+        return  # leftover batch from before the channels were changed
 
     # Cold junction approx temp in C
     cold_junction = mean(read_data[-1]) * -92.6 + 467.6 - 273.15
 
-    # Determining the number of reads per channle - to extrapolate to get the exact data read time
+    # Spreading the samples evenly over the time since the last batch to get each one's read time
     got_data_time = time.time()
     num_samples = len(read_data[-1])
+    deltaTime = got_data_time - lastDataTime
+    lastDataTime = got_data_time
+    times = (got_data_time - unixStartTime) - np.arange(num_samples - 1, -1, -1) * deltaTime / num_samples
 
-    # Looping through each of the inner sensors from above, besides the CJ temp channel
-    for i_sensor in range(len(read_data)):
-        if i_sensor != len(read_data) - 1:
-            # Looping through each sample read on a specific sensor
-            for i_sample in range(len(read_data[i_sensor])):
-                try:
-                    if daq_sensor_types[i_sensor] == "Thermocouple Type T":
-                        try:
-                            processed_samples[i_sample][0][i_sensor] = utils.mv_to_c_type_t(
-                                read_data[i_sensor][i_sample] * 1000.0 + utils.c_to_mv_type_t(cold_junction)
-                            )
-                        except ValueError as e:
-                            processed_samples[i_sample][0][i_sensor] = 0
+    # One row per sample, one column per sensor
+    values = np.zeros((num_samples, num_sensors))
+    for i_sensor in range(num_sensors):
+        try:
+            values[:, i_sensor] = utils.convert_channel(
+                read_data[i_sensor], daq_sensor_types[i_sensor], daq_mappings[i_sensor], cold_junction
+            )
+        except Exception as e:
+            print("T7 Poller, error in processing loop: ", e)
 
-                    elif daq_sensor_types[i_sensor] == "Thermocouple Type K":
-                        try:
-                            processed_samples[i_sample][0][i_sensor] = utils.mv_to_c_type_k(
-                                read_data[i_sensor][i_sample] * 1000.0 + utils.c_to_mv_type_k(cold_junction)
-                            )
-                        except ValueError as e:
-                            processed_samples[i_sample][0][i_sensor] = 0
+    # The plots get a thinned copy of the last few minutes, the log file gets every sample
+    processed_buffer.extend(utils.thin_for_display(times, values, cur_stream_scan_rate))
+    processed_buffer = utils.trim_buffer(processed_buffer)
 
-                    elif daq_sensor_types[i_sensor] == "Pressure Transducer" or daq_sensor_types[i_sensor] == "Load Cell":
-                        # daq_mappings is of form: ((from V, to V) to (from psi, to psi))
-                        slope = (daq_mappings[i_sensor][1][1] - daq_mappings[i_sensor][1][0]) / (
-                            daq_mappings[i_sensor][0][1] - daq_mappings[i_sensor][0][0]
-                        )
-                        yint = (slope * daq_mappings[i_sensor][0][0]) - daq_mappings[i_sensor][1][0]
-                        processed_samples[i_sample][0][i_sensor] = read_data[i_sensor][i_sample] * slope - yint
-                    else:
-                        processed_samples[i_sample][0][i_sensor] = read_data[i_sensor][i_sample]
-
-                except Exception as e:
-                    print("T7 Poller, error in processing loop: ", e)
-        # On last sensor (CJC read), we'll note the time instead, we just want to do this once per sample,
-        else:
-            # looping through each sample
-            deltaTime = got_data_time - lastDataTime
-            for i_sample in range(len(read_data[-1])):
-                processed_samples[i_sample][1] = (got_data_time - unixStartTime) - (num_samples - 1 - i_sample) * deltaTime / num_samples
-
-    # Updating the last data time so we can maintain that lovely delta time
-    lastDataTime = time.time()
-
-    for sample in processed_samples:
-        processed_buffer.append(sample)
-
-    if len(processed_buffer) > MAX_BUFFER_SIZE:
-        processed_buffer = processed_buffer[-MAX_BUFFER_SIZE :] 
-
+    rows = np.column_stack([times, values]).tolist()
     with file_lock:
         with open(save_file_name, "a") as f:
-            out_string = ""
-            for i_sample in range(len(processed_samples)):
-                out_string += str(processed_samples[i_sample][1]) + ","
-                for i in range(len(daq_channel_numbers)):
-                    out_string += str(processed_samples[i_sample][0][i]) + ","
-                out_string = out_string[0:-1] + "\n"
-
-            f.write(out_string)
+            f.write("".join(",".join(map(repr, row)) + "\n" for row in rows))
 
     size_bytes = os.path.getsize(save_file_name)
-    print(size_bytes, "bytes")
 
-    if size_bytes > MAX_FILE_SIZE:  # 10 MB
+    if size_bytes > MAX_FILE_SIZE:
         update_log_name()
         write_headers()
 
@@ -475,20 +432,9 @@ def fake_process_data():
 
 # Get last x seconds of data
 def get_data(seconds: float, channel: int):
-    x_data = []
-    y_data = []
-
-    if len(processed_buffer) > 0 and channel in daq_channel_numbers:
-        cur_time = processed_buffer[-1][1]  # time.time() - unixStartTime
-
-        for i in range(len(processed_buffer) - 1, -1, -1):
-            if processed_buffer[i][1] > (cur_time - seconds):
-                x_data.append(processed_buffer[i][1])
-                y_data.append(processed_buffer[i][0][daq_channel_numbers.index(channel)])
-
-        return x_data, y_data
-    else:
+    if channel not in daq_channel_numbers:
         return [], []
+    return utils.get_plot_data(processed_buffer, seconds, daq_channel_numbers.index(channel))
 
 
 def get_last_value(channel: int):

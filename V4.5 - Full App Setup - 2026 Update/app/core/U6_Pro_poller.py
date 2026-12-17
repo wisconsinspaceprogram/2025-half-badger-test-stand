@@ -12,8 +12,7 @@ from thermocouples_reference import thermocouples
 import traceback
 from core import utils
 
-MAX_BUFFER_SIZE = 1_000_000
-MAX_FILE_SIZE = 10_000_000
+MAX_FILE_SIZE = 20_000_000
 
 # Channels are still expressed like the original T7 code:
 # [1, 2] means AIN0 and AIN1
@@ -196,8 +195,7 @@ def poll_sensors():
         lastDataTime = got_data_time
 
         processed_buffer.append(processed_samples[0])
-        if len(processed_buffer) > MAX_BUFFER_SIZE:
-            processed_buffer = processed_buffer[-MAX_BUFFER_SIZE:]
+        processed_buffer = utils.trim_buffer(processed_buffer)
 
         # Write to file
         with file_lock:
@@ -240,17 +238,9 @@ def start_polling():
 
 
 def get_data(seconds: float, channel: int):
-    x_data, y_data = [], []
-    if len(processed_buffer) > 0 and channel in daq_channel_numbers:
-        cur_time = processed_buffer[-1][1]
-        idx = daq_channel_numbers.index(channel)
-        for sample in reversed(processed_buffer):
-            if sample[1] > cur_time - seconds:
-                x_data.append(sample[1])
-                y_data.append(sample[0][idx])
-            else:
-                break
-    return x_data, y_data
+    if channel not in daq_channel_numbers:
+        return [], []
+    return utils.get_plot_data(processed_buffer, seconds, daq_channel_numbers.index(channel))
 
 
 def get_last_value(channel: int):

@@ -3,17 +3,17 @@ COM12,115200
 1,IPA Tank Vent,IPA Tank Vent
 2,IPA Press,IPA Press
 3,LOX Press,LOX Press
-4,IPA Main,IPA Purge
+4,LOX Purge,IPA Purge
 5,IPA Purge,LOX Purge
-6,Not Connected,Not Connected
+6,IPA Main,Not Connected
 7,Not Connected,Not Connected
 8,Not Connected,Not Connected
 9,Not Connected,Not Connected
-10,LOX Tank Vent,LOX Tank Vent
-11,LOX Fill,LOX Fill
-12,LOX Fill Vent,LOX Fill Vent
-13,LOX Main,LOX Main
-14,LOX Purge,IPA Main
+10,LOX Main,LOX Tank Vent
+11,LOX Tank Vent,LOX Fill
+12,LOX Fill,LOX Fill Vent
+13,LOX Fill Vent,LOX Main
+14,Not Connected,IPA Main
 15,Not Connected,Not Connected
 16,Not Connected,Not Connected
 17,Not Connected,Not Connected

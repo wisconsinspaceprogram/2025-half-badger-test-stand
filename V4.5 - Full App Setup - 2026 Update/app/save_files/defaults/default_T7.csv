@@ -1,9 +1,9 @@
 10
 True,Thermocouple Type K,LOX Tank Top,,0.5,4.5,0.0,1600.0
 True,Thermocouple Type K,IPA Tank Bottom,,0.5,4.5,0.0,1600.0
-True,Thermocouple Type K,Custom,CC TC 1,0.0,10.0,0.0,1000.0
-True,Thermocouple Type K,Custom,CC TC 2,0.0,10.0,0.0,1000.0
-True,Thermocouple Type K,Custom,CC TC 3,0.0,10.0,0.0,1000.0
+True,Thermocouple Type K,Chamber TC 1,,0.0,10.0,0.0,1000.0
+True,Thermocouple Type K,Chamber Converging TC,,0.0,10.0,0.0,1000.0
+True,Thermocouple Type K,Chamber TC 2,,0.0,10.0,0.0,1000.0
 False,Thermocouple Type K,Combustion Chamber,,0.0,10.0,0.0,1000.0
 True,Thermocouple Type K,LOX Tank Bottom,,0.0,10.0,0.0,1000.0
 False,Load Cell,Combustion Chamber,,-1.0,1.0,-1296.0,1296.0

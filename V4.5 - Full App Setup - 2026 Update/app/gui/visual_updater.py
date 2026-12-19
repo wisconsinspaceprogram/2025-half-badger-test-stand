@@ -3,7 +3,7 @@ import threading
 import dearpygui.dearpygui as dpg
 import time
 from core import T7_poller, T7_Pro_poller, U6_Pro_poller, ECU_Poller, sequence_executer, utils
-from gui import main_tab
+from gui import main_tab, pnid_setups
 
 startTime = time.time()
 closing = False  # set by main.py, this has to stop before Dear PyGui does or the app crashes while closing
@@ -160,7 +160,7 @@ def update_thread():
                             trimmed = tag[5:]
 
                             # if the location prefix matches the data location, and has not been used, data tags have _x suffix
-                            if trimmed.startswith(acctive_channel_locations[i].lower()) and not tag in used_pnid_data_tags:
+                            if trimmed.rsplit("_data_", 1)[0] == acctive_channel_locations[i].lower() and not tag in used_pnid_data_tags:
                                 used_pnid_data_tags.append(tag)
                                 dpg.set_value(tag, str(sigfig_round(data[1][0], 3)) + channel_unit)
                                 found = True
@@ -243,7 +243,7 @@ def update_thread():
                             trimmed = tag[5:]
 
                             # if the location prefix matches the data location, and has not been used, data tags have _x suffix
-                            if trimmed.startswith(acctive_channel_locations[i].lower()) and not tag in used_pnid_data_tags:
+                            if trimmed.rsplit("_data_", 1)[0] == acctive_channel_locations[i].lower() and not tag in used_pnid_data_tags:
                                 used_pnid_data_tags.append(tag)
                                 dpg.set_value(tag, str(sigfig_round(data[1][0], 3)) + channel_unit)
                                 found = True
@@ -327,7 +327,7 @@ def update_thread():
                             trimmed = tag[5:]
 
                             # if the location prefix matches the data location, and has not been used, data tags have _x suffix
-                            if trimmed.startswith(acctive_channel_locations[i].lower()) and not tag in used_pnid_data_tags:
+                            if trimmed.rsplit("_data_", 1)[0] == acctive_channel_locations[i].lower() and not tag in used_pnid_data_tags:
                                 used_pnid_data_tags.append(tag)
                                 dpg.set_value(tag, str(sigfig_round(data[1][0], 3)) + channel_unit)
                                 found = True
@@ -352,6 +352,7 @@ def update_thread():
                         dpg.show_item(tag)
                     else:
                         dpg.hide_item(tag)
+                pnid_setups.update_instruments({tag: dpg.get_value(tag) for tag in used_pnid_data_tags})
 
                 # Deleting any disabled channels from the plots
                 for i in range(24):

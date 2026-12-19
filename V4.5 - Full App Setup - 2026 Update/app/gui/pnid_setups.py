@@ -14,13 +14,22 @@ _layout_items = []
 
 def _reset_layout():
     _layout_items.clear()
+    _instruments.clear()
+    _instrument_lit.clear()
+    _leaders.clear()
+    _right_aligned.clear()
 
 
 def _add_pnid_image(texture_tag, origin):
     dpg.add_image(texture_tag, tag=PNID_IMAGE_TAG, pos=origin, width=PNID_BASE_SIZE, height=PNID_BASE_SIZE)
 
 
-def make_data_stack(location: str, start: tuple, offset: tuple, count: int, up: bool):
+# Values left of their sensor end at the anchor instead of starting there. tag -> (anchor x, anchor y, dy)
+_right_aligned = {}
+_scale_origin = [1.0, (0, 0)]
+
+
+def make_data_stack(location: str, start: tuple, offset: tuple, count: int, up: bool, right_align: bool = False):
     pnid_data_tags = []
 
     for i in range(count):
@@ -32,10 +41,64 @@ def make_data_stack(location: str, start: tuple, offset: tuple, count: int, up: 
             pos=(offset[0] + start[0], offset[1] + start[1] + dy),
             show=True,
         )
-        _layout_items.append((tag, start[0], start[1], 0, dy))
+        if right_align:
+            _right_aligned[tag] = (start[0], start[1], dy)
+        else:
+            _layout_items.append((tag, start[0], start[1], 0, dy))
         pnid_data_tags.append(tag)
 
     return pnid_data_tags
+
+
+# Sensor symbols: a small circle with PT / TC / LC in it, where the sensor is mounted, joined to the pipe by a
+# short line. The circle lights up in the line's color when a sensor with that unit is mapped to its location.
+INSTRUMENT_SIZE = 20
+INSTRUMENT_UNITS = {"PT": ("psi",), "TC": ("C",), "LC": ("lbs",)}
+INSTRUMENT_OFF = (110, 110, 110, 255)
+LOX_COLOR = (80, 150, 255, 255)
+IPA_COLOR = (245, 80, 80, 255)
+GN2_COLOR = (40, 190, 40, 255)
+ENGINE_COLOR = (215, 220, 228, 255)
+LEADER_TAG = "pnid_leaders"
+_instruments = []  # (tag, location in lower case, units, color)
+_instrument_lit = {}
+_leaders = []  # (line tag, pipe point, circle centre) in image pixels
+
+
+def make_instrument(kind: str, location: str, center: tuple, pipe: tuple, color: tuple):
+    """A PT / TC / LC circle at center, with a line to the point on the pipe it's mounted at"""
+    tag = f"PNID_instrument_{location.lower()}_{kind}"
+    if not dpg.does_item_exist(LEADER_TAG):
+        # A drawlist ignores pos, so it sits in a group that gets moved
+        with dpg.group(pos=(0, 0), tag=LEADER_TAG + "_group"):
+            dpg.add_drawlist(PNID_BASE_SIZE, PNID_BASE_SIZE, tag=LEADER_TAG)
+    dpg.draw_line(pipe, center, color=INSTRUMENT_OFF, thickness=1.5, parent=LEADER_TAG, tag=tag + "_leader")
+    _leaders.append((tag + "_leader", pipe, center))
+
+    half = INSTRUMENT_SIZE / 2
+    with dpg.group(pos=(center[0] - half, center[1] - half), tag=tag + "_group"):
+        with dpg.drawlist(INSTRUMENT_SIZE, INSTRUMENT_SIZE, tag=tag + "_drawlist"):
+            dpg.draw_circle((half, half), half - 1, color=INSTRUMENT_OFF, fill=(30, 30, 32, 255), thickness=1.5, tag=tag + "_circle")
+            dpg.draw_text((half - 6.5, half - 6), kind, size=12, color=INSTRUMENT_OFF, tag=tag + "_text")
+    _instruments.append((tag, location.lower(), INSTRUMENT_UNITS[kind], color, center))
+    _instrument_lit[tag] = False
+
+
+def update_instruments(shown):
+    """shown: {data tag: its text} for the P&ID values on screen. Lights up the circles that have a sensor."""
+    scale, origin = _scale_origin
+    for tag, text in shown.items():
+        if tag in _right_aligned:
+            ax, ay, dy = _right_aligned[tag]
+            width = (dpg.get_text_size(text) or (7 * len(text), 0))[0]
+            dpg.configure_item(tag, pos=(int(origin[0] + ax * scale - width), int(origin[1] + ay * scale + dy)))
+
+    for tag, location, units, color, _ in _instruments:
+        lit = any(t[5:].rsplit("_data_", 1)[0] == location and text.endswith(units) for t, text in shown.items())
+        if lit != _instrument_lit.get(tag):
+            _instrument_lit[tag] = lit
+            for part in ("_circle", "_text", "_leader"):
+                dpg.configure_item(tag + part, color=color if lit else INSTRUMENT_OFF)
 
 
 def make_pnid_valve_icons(location: str, start: tuple, offset: tuple):
@@ -55,9 +118,26 @@ def make_pnid_valve_icons(location: str, start: tuple, offset: tuple):
 
 def rescale_pnid(scale: float, origin: tuple = (0, 0)):
     """Resize the P&ID image and reposition every overlay to match."""
+    _scale_origin[:] = [scale, origin]
     if dpg.does_item_exist(PNID_IMAGE_TAG):
         size = int(PNID_BASE_SIZE * scale)
         dpg.configure_item(PNID_IMAGE_TAG, width=size, height=size, pos=(int(origin[0]), int(origin[1])))
+
+    if dpg.does_item_exist(LEADER_TAG):
+        size = int(PNID_BASE_SIZE * scale)
+        dpg.configure_item(LEADER_TAG, width=size, height=size)
+        dpg.configure_item(LEADER_TAG + "_group", pos=(int(origin[0]), int(origin[1])))
+        for tag, pipe, center in _leaders:
+            dpg.configure_item(tag, p1=(pipe[0] * scale, pipe[1] * scale), p2=(center[0] * scale, center[1] * scale))
+
+    # The circles shrink a bit on small screens so the ones around the chamber don't pile up
+    size = INSTRUMENT_SIZE * max(0.65, min(scale, 1.0))
+    half = size / 2
+    for tag, _, _, _, center in _instruments:
+        dpg.configure_item(tag + "_group", pos=(int(origin[0] + center[0] * scale - half), int(origin[1] + center[1] * scale - half)))
+        dpg.configure_item(tag + "_drawlist", width=int(size), height=int(size))
+        dpg.configure_item(tag + "_circle", center=(half, half), radius=half - 1)
+        dpg.configure_item(tag + "_text", pos=(half - 6.5 * size / INSTRUMENT_SIZE, half - 6 * size / INSTRUMENT_SIZE), size=12 * size / INSTRUMENT_SIZE)
 
     for tag, ax, ay, dx, dy in _layout_items:
         if dpg.does_item_exist(tag):
@@ -204,27 +284,65 @@ def build_fall_2026_setup():
     pnid_location = (0, 0)
     _reset_layout()
     _add_pnid_image("P&ID Image", pnid_location)
-    pnid_data_tags.extend(make_data_stack("GN2 Bottle", (360, 72), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("LOX Tank Top", (210, 127), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("LOX Tank Bottom", (210, 303), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("LOX Venturi Inlet", (126, 356), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("LOX Venturi Throat", (126, 397), pnid_location, count=2, up=False))
-    pnid_data_tags.extend(make_data_stack("LOX Venturi Outlet", (126, 436), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("LOX Manifold", (215, 555), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("IPA Tank Top", (434, 127), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("IPA Tank Bottom", (512, 303), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("IPA Venturi Inlet", (518, 356), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("IPA Venturi Throat", (518, 397), pnid_location, count=2, up=False))
-    pnid_data_tags.extend(make_data_stack("IPA Venturi Outlet", (518, 436), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("IPA Manifold", (436, 555), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("Purge Bottle", (360, 293), pnid_location, count=3, up=False))
-    pnid_data_tags.extend(make_data_stack("Combustion Chamber", (410, 599), pnid_location, count=2, up=False))
-    pnid_data_tags.extend(make_data_stack("TCA 1", (240, 598), pnid_location, count=1, up=False))
-    pnid_data_tags.extend(make_data_stack("TCA 2", (240, 614), pnid_location, count=1, up=False))
-    pnid_data_tags.extend(make_data_stack("TCA 3", (240, 630), pnid_location, count=1, up=False))
-    pnid_data_tags.extend(make_data_stack("TCA 4", (240, 646), pnid_location, count=1, up=False))
-    pnid_data_tags.extend(make_data_stack("TCA 5", (240, 662), pnid_location, count=1, up=False))
-    pnid_data_tags.extend(make_data_stack("TCA 6", (240, 678), pnid_location, count=1, up=False))
+    # Sensors on the P&ID: symbol, location, circle centre, point on the pipe, color. The values go next to them.
+    instruments = [
+        ("PT", "GN2 Reg Outlet", (374, 72), (350, 72), GN2_COLOR),
+        ("PT", "GN2 Bottle", (398, 130), (375, 130), GN2_COLOR),
+        ("PT", "LOX Tank Top", (224, 140), (200, 140), LOX_COLOR),
+        ("TC", "LOX Tank Top", (245, 140), (234, 140), LOX_COLOR),
+        ("TC", "LOX Tank Bottom", (224, 314), (200, 314), LOX_COLOR),
+        ("PT", "LOX Venturi Inlet", (176, 358), (200, 358), LOX_COLOR),
+        ("PT", "LOX Venturi Throat", (174, 412), (195, 412), LOX_COLOR),
+        ("PT", "LOX Manifold", (282, 582), (300, 586), LOX_COLOR),
+        ("PT", "IPA Tank Bottom", (524, 314), (500, 314), IPA_COLOR),
+        ("TC", "IPA Tank Bottom", (545, 314), (534, 314), IPA_COLOR),
+        ("PT", "IPA Venturi Throat", (526, 412), (505, 412), IPA_COLOR),
+        ("PT", "IPA Manifold", (418, 582), (400, 586), IPA_COLOR),
+        ("LC", "Thrust", (350, 562), (350, 580), ENGINE_COLOR),
+        ("TC", "Chamber TC 1", (298, 600), (317, 600), ENGINE_COLOR),
+        ("TC", "Chamber TC 2", (298, 620), (317, 620), ENGINE_COLOR),
+        ("TC", "Chamber Converging TC", (298, 640), (333, 640), ENGINE_COLOR),
+        ("PT", "Chamber PT 1", (402, 600), (382, 600), ENGINE_COLOR),
+        ("PT", "Chamber PT 2", (402, 620), (382, 620), ENGINE_COLOR),
+    ]
+    for kind, location, center, pipe, color in instruments:
+        make_instrument(kind, location, center, pipe, color)
+
+    # Where the values go (top left of the text): location, position, how many lines
+    stacks = [
+        ("GN2 Reg Outlet", (388, 66), 1),
+        ("GN2 Bottle", (412, 124), 2),
+        ("LOX Tank Top", (259, 134), 3),
+        ("LOX Tank Bottom", (238, 308), 2),
+        ("LOX Venturi Inlet", (163, 352), 2),
+        ("LOX Venturi Throat", (161, 406), 2),
+        ("LOX Venturi Outlet", (186, 436), 2),
+        ("LOX Manifold", (269, 576), 1),
+        ("IPA Tank Top", (434, 127), 2),
+        ("IPA Tank Bottom", (559, 303), 3),
+        ("IPA Venturi Inlet", (540, 352), 2),
+        ("IPA Venturi Throat", (540, 406), 2),
+        ("IPA Venturi Outlet", (540, 436), 2),
+        ("IPA Manifold", (432, 576), 1),
+        ("Purge Bottle", (380, 330), 2),
+        ("Thrust", (326, 530), 2),
+        ("Chamber TC 1", (286, 594), 1),
+        ("Chamber TC 2", (286, 614), 1),
+        ("Chamber Converging TC", (286, 634), 1),
+        ("Chamber PT 1", (416, 594), 1),
+        ("Chamber PT 2", (416, 614), 1),
+        ("Combustion Chamber", (416, 640), 2),
+        ("TCA 1", (300, 656), 1),
+        ("TCA 2", (300, 668), 1),
+        ("TCA 3", (300, 680), 1),
+        ("TCA 4", (416, 662), 1),
+        ("TCA 5", (416, 674), 1),
+        ("TCA 6", (416, 686), 1),
+    ]
+    # Stacks left of the pipe they belong to end at their position, so the numbers sit next to the sensor
+    left_side = {"LOX Venturi Inlet", "LOX Venturi Throat", "LOX Venturi Outlet", "LOX Manifold", "Chamber TC 1", "Chamber TC 2", "Chamber Converging TC", "TCA 1", "TCA 2", "TCA 3"}
+    for location, position, count in stacks:
+        pnid_data_tags.extend(make_data_stack(location, position, pnid_location, count=count, up=False, right_align=location in left_side))
     pnid_data_tags.extend(make_data_stack("Custom", (12, 545), pnid_location, count=15, up=False))
 
     pnid_valve_tags.extend(make_pnid_valve_icons("LOX Press", (262.5, 17.5), pnid_location))
@@ -251,30 +369,6 @@ def build_fall_2026_setup():
         "IPA Purge",
         "Not Connected",
     ]
-    sensor_locs = [
-        "GN2 Bottle",
-        "LOX Tank Top",
-        "LOX Tank Bottom",
-        "LOX Venturi Inlet",
-        "LOX Venturi Throat",
-        "LOX Venturi Outlet",
-        "LOX Manifold",
-        "IPA Tank Top",
-        "IPA Tank Bottom",
-        "IPA Venturi Inlet",
-        "IPA Venturi Throat",
-        "IPA Venturi Outlet",
-        "IPA Manifold",
-        "Purge Bottle",
-        "Combustion Chamber",
-        "TCA 1",
-        "TCA 2",
-        "TCA 3",
-        "TCA 4",
-        "TCA 5",
-        "TCA 6",
-        "Custom",
-        "Not Connected",
-    ]
+    sensor_locs = [location for location, _, _ in stacks] + ["Not Connected"]
 
-    return pnid_data_tags, pnid_valve_tags, valve_locs, sensor_locs
+    return pnid_data_tags, pnid_valve_tags, valve_locs, sensor_locs

@@ -193,6 +193,7 @@ def build_full_setup():
         "LOX Fill",
         "LOX Fill Vent",
         "LOX Tank Vent",
+        "Honkus"
     ]
     sensor_locs = [ 
         "LOX Tank Top",
@@ -371,4 +372,4 @@ def build_fall_2026_setup():
     ]
     sensor_locs = [location for location, _, _ in stacks] + ["Not Connected"]
 
-    return pnid_data_tags, pnid_valve_tags, valve_locs, sensor_locs
+    return pnid_data_tags, pnid_valve_tags, valve_locs, sensor_locs

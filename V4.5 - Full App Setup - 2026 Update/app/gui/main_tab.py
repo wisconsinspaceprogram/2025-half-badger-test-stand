@@ -195,7 +195,7 @@ def build():
                         dpg.add_table_column(label="%")
 
                         for i in range(0, 24):
-                            with dpg.table_row():
+                            with dpg.table_row(tag=f"valve_row_{i}"):
                                 dpg.add_text(str(i))
                                 dpg.add_text("Valve " + str(i), tag="valve_loc_" + str(i))
                                 dpg.add_button(label="Open", tag=f"valve_open_button_{i}", callback=callback_open_valve, user_data=i)
@@ -372,4 +372,4 @@ def build():
                     dpg.add_plot_legend()
                     dpg.add_plot_axis(dpg.mvXAxis, label="Time (s)", tag="x_axis_2", auto_fit=True)
                     dpg.add_plot_axis(dpg.mvYAxis, label="Temperature (C)", tag="y_axis_c", auto_fit=True)
-                    dpg.add_plot_axis(dpg.mvYAxis2, label="Voltage (V)", tag="y_axis_v", auto_fit=True, opposite=True)
+                    dpg.add_plot_axis(dpg.mvYAxis2, label="Voltage (V)", tag="y_axis_v", auto_fit=True, opposite=True)

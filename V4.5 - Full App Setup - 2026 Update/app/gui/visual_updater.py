@@ -1,9 +1,12 @@
 import math
+import re
 import threading
 import dearpygui.dearpygui as dpg
 import time
 from core import T7_poller, T7_Pro_poller, U6_Pro_poller, ECU_Poller, sequence_executer, utils
 from gui import main_tab, pnid_setups
+
+_valve_row_shown = {}  # valve index -> whether its row in the valve list is showing
 
 startTime = time.time()
 closing = False  # set by main.py, this has to stop before Dear PyGui does or the app crashes while closing
@@ -378,6 +381,12 @@ def update_thread():
 
                 for i in range(0, 24):
                     dpg.set_value(f"valve_loc_{i}", valve_locations[i])
+
+                    # Valves that aren't connected (no name, or the default Valve_XX) are left out of the list
+                    connected = valve_locations[i].strip() not in ("", "Not Connected") and not re.fullmatch(r"Valve[_ ]?\d+", valve_locations[i].strip())
+                    if connected != _valve_row_shown.get(i):
+                        _valve_row_shown[i] = connected
+                        dpg.configure_item(f"valve_row_{i}", show=connected)
 
                     # Getting the tags of the on PNID states
                     valve_tag = f"PNID_{valve_locations[i].lower()}_valve"

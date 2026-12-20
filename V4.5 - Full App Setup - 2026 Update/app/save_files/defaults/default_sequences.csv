@@ -1,186 +1,539 @@
 ###
-Home All
-Open,GN2 Main,,,0.0
+Hotfire 2s,0.0s LOX Lead
+Wait,,,,1.0
+Open,Custom,Horn,,0.0
+Wait,,,,2.0
+Close,Custom,Horn,,0.0
+Poll,,,,5.0
+Wait,,,,5.0
+T7 Rate,,,,100.0
+T7 Pro Rate,,,,2000.0
+Wait,,,,5.0
+Check T7,,,,0.0
+Check T7 Pro,,,,0.0
+Wait,,,,1.0
+New Logs,,,,0.0
+Wait,,,,2.0
 Open,LOX Purge,,,0.0
 Open,IPA Purge,,,0.0
-Wait,,,,1.5000000000000002
-Close,GN2 Main,,,0.0
-Close,LOX Purge,,,0.0
-Close,IPA Purge,,,0.0
-Wait,,,,1.5000000000000002
-Open,LOX Tank Vent,,,0.0
-Open,LOX Fill,,,0.0
-Open,LOX Fill Vent,,,0.0
-Wait,,,,1.5
-Close,LOX Tank Vent,,,0.0
-Close,LOX Fill,,,0.0
-Close,LOX Fill Vent,,,0.0
-Wait,,,,1.5
-Open,LOX Venturi Iso,,,0.0
-Open,LOX Venturi Vent,,,0.0
-Open,LOX Main,,,0.0
-Wait,,,,1.5
-Close,LOX Venturi Iso,,,0.0
-Close,LOX Venturi Vent,,,0.0
-Close,LOX Main,,,0.0
-Wait,,,,1.5
-Open,IPA Tank Vent,,,0.0
-Open,IPA Fill Dump,,,0.0
-Open,IPA Main,,,0.0
-Wait,,,,1.5
-Close,IPA Tank Vent,,,0.0
-Close,IPA Fill Dump,,,0.0
-Close,IPA Main,,,0.0
-###
-Tank Vent
-Close,GN2 Main,,,0.0
-Wait,,,,1.0
-Open,IPA Tank Vent,,,0.0
-Open,LOX Tank Vent,,,0.0
-###
-Open close demo
-Open,IPA Main,,,0.0
-Wait,,,,2.0
-Close,IPA Main,,,0.0
-Wait,,,,2.0
-Open,LOX Main,,,0.0
-Wait,,,,2.0
-Close,LOX Main,,,0.0
-###
-Ignition Test
+Wait,,,,0.5
 Poll,,,,0.0
 Wait,,,,0.5
-Open,IPA Purge,,,0.0
-Open,LOX Purge,,,0.0
-Wait,,,,0.75
 Poll,,,,0.0
-Wait,,,,0.75
-Close,IPA Purge,,,0.0
-Wait,IPA Purge,,,0.0
+Wait,,,,4.0
+Fire,,,Pyro 1,0.0
+Wait,,,,1.0
+Open,LOX Main,,,0.0
 Close,LOX Purge,,,0.0
 Wait,,,,0.0
-Open,LOX Main,,,0.0
-Wait,,,,0.5
-Fire,LOX Purge,,Pyro 0,0.0
-Wait,,,,1.0
-Open,IPA Main,,Pyro 0,0.0
+Open,IPA Main,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,0.2
+Poll,,,,0.0
+Wait,,,,0.3
+Poll,,,,0.0
 Wait,,,,0.5
 Poll,,,,0.0
-Wait,LOX Main,,,2.0
-Close,IPA Main,,,0.0
+Wait,,,,1.0
 Close,LOX Main,,,0.0
 Open,LOX Purge,,,0.0
-Wait,IPA Purge,,,1.0
-Open,IPA Purge,,,0.0
-Wait,,,,0.5
-Poll,,,,0.0
-Wait,,,,4.5
-Close,LOX Purge,,,0.0
-Close,IPA Purge,,,0.0
-Wait,,,,0.5
-Poll,,,,0.0
-Wait,,,,0.0
-###
-Hotfire
-Poll,,,,0.0
-Wait,,,,0.9999999999999999
-Open,LOX Purge,,,0.0
-Open,IPA Purge,,,0.0
-Wait,,,,1.0
-Poll,,,,0.0
-Wait,,,,2.0
-Close,IPA Purge,,,0.0
-Wait,,,,0.5
-Fire,,,Pyro 0,0.0
-Wait,,,,0.5
-Poll,,,,0.0
-Wait,,,,0.5
-Open,IPA Main,,,0.0
 Wait,,,,0.25
-Open,LOX Main,,,0.0
-Close,LOX Purge,,,0.0
-Wait,,,,0.5
 Poll,,,,0.0
-Wait,,,,1.0
-Close,LOX Main,,,0.0
-Open,LOX Purge,,,0.0
-Wait,,,,0.5
-Poll,,,,0.0
-Wait,,,,0.5
+Wait,,,,0.25
 Close,IPA Main,,,0.0
 Open,IPA Purge,,,0.0
-Wait,,,,2.0
+Wait,,,,0.5
 Poll,,,,0.0
-Wait,,,,8.0
-Close,GN2 Main,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
 Wait,,,,1.0
-Close,IPA Purge,,,0.0
+Close,LOX Press,,,0.0
+Close,IPA Press,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,14.0
 Close,LOX Purge,,,0.0
+Close,IPA Purge,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
 Wait,,,,4.0
-Open,IPA Tank Vent,,,0.0
 Open,LOX Tank Vent,,,0.0
-###
-IPA dump 1s
-Wait,,,,0.5
-Open,IPA Fill Dump,,,0.0
-Wait,,,,1.0
-Close,IPA Fill Dump,,,0.0
-Wait,,,,1.0
-Open,IPA Fill Dump,,,0.0
-Wait,,,,1.0
-Close,IPA Fill Dump,,,0.0
-###
-IPA Flow 4s
-Wait,,,,0.5
-Poll,,,,0.0
-Wait,,,,0.25
-Open,IPA Main,,,0.0
+Open,IPA Tank Vent,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
-Wait,,,,1.0
-Poll,,,,0.0
-Wait,,,,2.0
-Close,IPA Main,,,0.0
-Wait,,,,1.0
-Poll,,,,0.0
-###
-LOX Flow 4s
-Wait,,,,0.5
-Poll,,,,0.0
-Wait,,,,0.25
-Open,LOX Main,,,0.0
-Wait,,,,1.0
-Poll,,,,0.0
-Wait,,,,1.0
-Poll,,,,0.0
-Wait,,,,2.0
-Close,LOX Main,,,0.0
-Wait,,,,1.0
-Poll,,,,0.0
-###
-LOX/IPA Flow 4s
-Wait,,,,0.5
-Poll,,,,0.0
-Wait,,,,0.25
-Open,LOX Main,,,0.0
-Wait,,,,0.0
-Open,IPA Main,,,0.0
-Wait,,,,1.0
-Poll,,,,0.0
-Wait,,,,1.0
-Poll,,,,0.0
-Wait,,,,2.0
-Close,LOX Main,,,0.0
-Wait,,,,0.0
-Close,IPA Main,,,0.0
-Wait,,,,1.0
-Poll,,,,0.0
-###
-DAQ Rate Test
-T7 Rate,,,,1000.0
-T7 Pro Rate,,,,1000.0
 Wait,,,,10.0
-T7 Rate,,,,10.0
-T7 Pro Rate,,,,10.0
+New Logs,,,,0.0
+###
+Hotfire 2s,0.05s LOX Lead
+Wait,,,,1.0
+Open,Custom,Horn,,0.0
+Wait,,,,2.0
+Close,Custom,Horn,,0.0
+Poll,,,,5.0
+Wait,,,,5.0
+T7 Rate,,,,100.0
+T7 Pro Rate,,,,2000.0
+Wait,,,,5.0
+Check T7,,,,0.0
+Check T7 Pro,,,,0.0
+Wait,,,,1.0
+New Logs,,,,0.0
+Wait,,,,2.0
+Open,LOX Purge,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,4.0
+Fire,,,Pyro 1,0.0
+Wait,,,,1.0
+Open,LOX Main,,,0.0
+Close,LOX Purge,,,0.0
+Wait,,,,0.05
+Open,IPA Main,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,0.2
+Poll,,,,0.0
+Wait,,,,0.3
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Main,,,0.0
+Open,LOX Purge,,,0.0
+Wait,,,,0.25
+Poll,,,,0.0
+Wait,,,,0.25
+Close,IPA Main,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Press,,,0.0
+Close,IPA Press,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,14.0
+Close,LOX Purge,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,4.0
+Open,LOX Tank Vent,,,0.0
+Open,IPA Tank Vent,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,10.0
+New Logs,,,,0.0
+###
+Hotfire 2s,0.1s LOX Lead
+Wait,,,,1.0
+Open,Custom,Horn,,0.0
+Wait,,,,2.0
+Close,Custom,Horn,,0.0
+Poll,,,,5.0
+Wait,,,,5.0
+T7 Rate,,,,100.0
+T7 Pro Rate,,,,2000.0
+Wait,,,,5.0
+Check T7,,,,0.0
+Check T7 Pro,,,,0.0
+Wait,,,,1.0
+New Logs,,,,0.0
+Wait,,,,2.0
+Open,LOX Purge,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,4.0
+Fire,,,Pyro 1,0.0
+Wait,,,,1.0
+Open,LOX Main,,,0.0
+Close,LOX Purge,,,0.0
+Wait,,,,0.1
+Open,IPA Main,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,0.2
+Poll,,,,0.0
+Wait,,,,0.3
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Main,,,0.0
+Open,LOX Purge,,,0.0
+Wait,,,,0.25
+Poll,,,,0.0
+Wait,,,,0.25
+Close,IPA Main,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Press,,,0.0
+Close,IPA Press,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,14.0
+Close,LOX Purge,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,4.0
+Open,LOX Tank Vent,,,0.0
+Open,IPA Tank Vent,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,10.0
+New Logs,,,,0.0
+###
+Hotfire 2s,0.15s LOX Lead
+Wait,,,,1.0
+Open,Custom,Horn,,0.0
+Wait,,,,2.0
+Close,Custom,Horn,,0.0
+Poll,,,,5.0
+Wait,,,,5.0
+T7 Rate,,,,100.0
+T7 Pro Rate,,,,2000.0
+Wait,,,,5.0
+Check T7,,,,0.0
+Check T7 Pro,,,,0.0
+Wait,,,,1.0
+New Logs,,,,0.0
+Wait,,,,2.0
+Open,LOX Purge,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,4.0
+Fire,,,Pyro 1,0.0
+Wait,,,,1.0
+Open,LOX Main,,,0.0
+Close,LOX Purge,,,0.0
+Wait,,,,0.15
+Open,IPA Main,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,0.2
+Poll,,,,0.0
+Wait,,,,0.3
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Main,,,0.0
+Open,LOX Purge,,,0.0
+Wait,,,,0.25
+Poll,,,,0.0
+Wait,,,,0.25
+Close,IPA Main,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Press,,,0.0
+Close,IPA Press,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,14.0
+Close,LOX Purge,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,4.0
+Open,LOX Tank Vent,,,0.0
+Open,IPA Tank Vent,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,10.0
+New Logs,,,,0.0
+###
+Hotfire 2s,0.2s LOX Lead
+Wait,,,,1.0
+Open,Custom,Horn,,0.0
+Wait,,,,2.0
+Close,Custom,Horn,,0.0
+Poll,,,,5.0
+Wait,,,,5.0
+T7 Rate,,,,100.0
+T7 Pro Rate,,,,2000.0
+Wait,,,,5.0
+Check T7,,,,0.0
+Check T7 Pro,,,,0.0
+Wait,,,,1.0
+New Logs,,,,0.0
+Wait,,,,2.0
+Open,LOX Purge,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,4.0
+Fire,,,Pyro 1,0.0
+Wait,,,,1.0
+Open,LOX Main,,,0.0
+Close,LOX Purge,,,0.0
+Wait,,,,0.2
+Open,IPA Main,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,0.2
+Poll,,,,0.0
+Wait,,,,0.3
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Main,,,0.0
+Open,LOX Purge,,,0.0
+Wait,,,,0.25
+Poll,,,,0.0
+Wait,,,,0.25
+Close,IPA Main,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Press,,,0.0
+Close,IPA Press,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,14.0
+Close,LOX Purge,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,4.0
+Open,LOX Tank Vent,,,0.0
+Open,IPA Tank Vent,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,10.0
+New Logs,,,,0.0
+###
+Hotfire 2s,0.25s LOX Lead
+Wait,,,,1.0
+Open,Custom,Horn,,0.0
+Wait,,,,2.0
+Close,Custom,Horn,,0.0
+Poll,,,,5.0
+Wait,,,,5.0
+T7 Rate,,,,100.0
+T7 Pro Rate,,,,2000.0
+Wait,,,,5.0
+Check T7,,,,0.0
+Check T7 Pro,,,,0.0
+Wait,,,,1.0
+New Logs,,,,0.0
+Wait,,,,2.0
+Open,LOX Purge,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,4.0
+Fire,,,Pyro 1,0.0
+Wait,,,,1.0
+Open,LOX Main,,,0.0
+Close,LOX Purge,,,0.0
+Wait,,,,0.25
+Open,IPA Main,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,0.2
+Poll,,,,0.0
+Wait,,,,0.3
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Main,,,0.0
+Open,LOX Purge,,,0.0
+Wait,,,,0.25
+Poll,,,,0.0
+Wait,,,,0.25
+Close,IPA Main,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Press,,,0.0
+Close,IPA Press,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,14.0
+Close,LOX Purge,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,4.0
+Open,LOX Tank Vent,,,0.0
+Open,IPA Tank Vent,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,10.0
+New Logs,,,,0.0
+###
+Hotfire 2s,0.3s LOX Lead
+Wait,,,,1.0
+Open,Custom,Horn,,0.0
+Wait,,,,2.0
+Close,Custom,Horn,,0.0
+Poll,,,,5.0
+Wait,,,,5.0
+T7 Rate,,,,100.0
+T7 Pro Rate,,,,2000.0
+Wait,,,,5.0
+Check T7,,,,0.0
+Check T7 Pro,,,,0.0
+Wait,,,,1.0
+New Logs,,,,0.0
+Wait,,,,2.0
+Open,LOX Purge,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,4.0
+Fire,,,Pyro 1,0.0
+Wait,,,,1.0
+Open,LOX Main,,,0.0
+Close,LOX Purge,,,0.0
+Wait,,,,0.3
+Open,IPA Main,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,0.2
+Poll,,,,0.0
+Wait,,,,0.3
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Main,,,0.0
+Open,LOX Purge,,,0.0
+Wait,,,,0.25
+Poll,,,,0.0
+Wait,,,,0.25
+Close,IPA Main,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Press,,,0.0
+Close,IPA Press,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,14.0
+Close,LOX Purge,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,4.0
+Open,LOX Tank Vent,,,0.0
+Open,IPA Tank Vent,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,10.0
+New Logs,,,,0.0
+###
+Hotfire 2s,0.35s LOX Lead
+Wait,,,,1.0
+Open,Custom,Horn,,0.0
+Wait,,,,2.0
+Close,Custom,Horn,,0.0
+Poll,,,,5.0
+Wait,,,,5.0
+T7 Rate,,,,100.0
+T7 Pro Rate,,,,2000.0
+Wait,,,,5.0
+Check T7,,,,0.0
+Check T7 Pro,,,,0.0
+Wait,,,,1.0
+New Logs,,,,0.0
+Wait,,,,2.0
+Open,LOX Purge,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,4.0
+Fire,,,Pyro 1,0.0
+Wait,,,,1.0
+Open,LOX Main,,,0.0
+Close,LOX Purge,,,0.0
+Wait,,,,0.35
+Open,IPA Main,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,0.2
+Poll,,,,0.0
+Wait,,,,0.3
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Main,,,0.0
+Open,LOX Purge,,,0.0
+Wait,,,,0.25
+Poll,,,,0.0
+Wait,,,,0.25
+Close,IPA Main,,,0.0
+Open,IPA Purge,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,0.5
+Poll,,,,0.0
+Wait,,,,1.0
+Close,LOX Press,,,0.0
+Close,IPA Press,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,14.0
+Close,LOX Purge,,,0.0
+Close,IPA Purge,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,4.0
+Open,LOX Tank Vent,,,0.0
+Open,IPA Tank Vent,,,0.0
+Wait,,,,1.0
+Poll,,,,0.0
+Wait,,,,10.0
+New Logs,,,,0.0
+###
+Tank Vent - 30s Delay
+Wait,,,,30.0
+Open,LOX Tank Vent,,,0.0
+Open,IPA Tank Vent,,,0.0
+###
+Horn - Safe - 2 beep
+Open,Custom,Horn,,0.0
+Wait,,,,1.0
+Close,Custom,Horn,,0.0
+Wait,,,,1.0
+Open,Custom,Horn,,0.0
+Wait,,,,1.0
+Close,Custom,Horn,,0.0
+###
+Horn - Unsafe - 1 beep
+Open,Custom,Horn,,0.0
+Wait,,,,2.0
+Close,Custom,Horn,,0.0

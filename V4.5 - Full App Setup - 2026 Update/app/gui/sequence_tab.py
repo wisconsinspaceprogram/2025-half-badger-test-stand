@@ -459,7 +459,7 @@ def build():
             header_row=True, row_background=False, borders_innerH=True, borders_outerH=True, borders_innerV=True, borders_outerV=True, height=900
         ):
 
-            dpg.add_table_column(label="Select Sequence", init_width_or_weight=0.075)
+            dpg.add_table_column(label="Select Sequence", init_width_or_weight=0.125)
             dpg.add_table_column(label="Sequence Editor", init_width_or_weight=0.9)
 
             with dpg.table_row():

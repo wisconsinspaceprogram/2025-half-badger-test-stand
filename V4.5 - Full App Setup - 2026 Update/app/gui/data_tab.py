@@ -31,6 +31,24 @@ PLOTS = {
 }
 VALVES = "valves"
 
+# ---------------------------------------------------------------- calculated values
+# Venturi sizes and fluids. Edit these, they are only read here. Diameters in inches, density in kg/m^3.
+# !! The diameters are placeholders: put the real ones in before trusting the numbers !!
+VENTURIS = {
+    "LOX": {"inlet_in": 0.500, "throat_in": 0.200, "cd": 0.98, "density": 1141.0},
+    "IPA": {"inlet_in": 0.500, "throat_in": 0.150, "cd": 0.98, "density": 786.0},
+}
+CALC = "Calc"  # "DAQ" name of the calculated channels
+FLOW_UNIT, MR_UNIT = "lb/s", "O/F"
+MR_MIN_FLOW_SHARE = 0.1  # MR only where the IPA flow is above this share of its highest value, else it blows up
+CALC_POINTS = 2000  # when zoomed out, the pressures are averaged over this many steps before calculating
+NONE = "(none)"
+PLOTS[FLOW_UNIT] = ("Mass flow (lb/s)", 1.8)
+PLOTS[MR_UNIT] = ("Mixture ratio (O/F)", 1.2)
+_calc_pick = {}  # ("LOX", "inlet") -> location picked, kept between loads
+_raw = {"base": False, "detail": False}
+_recalc_wanted = False
+
 LOX_COLORS = [(70, 160, 255), (0, 220, 230), (150, 130, 255), (120, 200, 255), (40, 110, 220), (0, 170, 170), (190, 170, 255)]
 IPA_COLORS = [(255, 80, 80), (255, 150, 50), (255, 110, 170), (255, 190, 90), (210, 50, 50), (200, 110, 40), (255, 160, 160)]
 OTHER_COLORS = [(250, 230, 60), (110, 230, 110), (235, 235, 235), (190, 220, 60), (60, 180, 110), (200, 180, 150), (170, 170, 170)]
@@ -152,7 +170,7 @@ def _name(key):
 
 def _looks_disconnected(key):
     """Stuck on one value, or a pressure far below zero: there is probably no sensor on that channel"""
-    if key[0] == "ECU":
+    if key[0] in ("ECU", CALC):
         return False
     y = _base[key][1]
     y = y[np.isfinite(y)]
@@ -162,6 +180,104 @@ def _looks_disconnected(key):
         return False
     low, mid, high = np.percentile(y, [5, 50, 95])
     return low == high or (key[2] == "psi" and mid < -50)
+
+
+def _venturi_flow(fluid, inlet, throat):
+    """Mass flow in lb/s from inlet and throat pressures in psi, for an incompressible fluid"""
+    v = VENTURIS[fluid]
+    beta = v["throat_in"] / v["inlet_in"]
+    area = np.pi / 4 * (v["throat_in"] * 0.0254) ** 2
+    dp = np.clip(inlet - throat, 0, None) * 6894.757
+    with np.errstate(invalid="ignore"):
+        kg_s = v["cd"] * area * np.sqrt(2 * v["density"] * dp / (1 - beta**4))
+    return kg_s * 2.20462
+
+
+def _averaged(t, y, t0, t1):
+    """Thinned data keeps each step's min and max, so two channels can't be paired point by point. Averages
+    over even steps instead. Empty steps become nan so the line has a gap."""
+    edges = np.linspace(t0, t1, CALC_POINTS + 1)
+    slot = np.clip(np.searchsorted(edges, t, side="right") - 1, 0, CALC_POINTS - 1)
+    good = np.isfinite(y)
+    count = np.bincount(slot[good], minlength=CALC_POINTS)
+    total = np.bincount(slot[good], weights=y[good], minlength=CALC_POINTS)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return (edges[:-1] + edges[1:]) / 2, total / count
+
+
+def _calc_key(fluid):
+    return (CALC, f"{fluid} mass flow", FLOW_UNIT)
+
+
+def _add_calculated(data, raw, t0, t1):
+    """Adds mass flows and MR to data, from the pressures picked in the Calculated values section"""
+    for key in [k for k in data if k[0] == CALC]:
+        del data[key]
+    by_name = {_name(k): k for k in data if k[2] == "psi"}
+    flows = {}
+    for fluid in VENTURIS:
+        inlet, throat = (by_name.get(_calc_pick.get((fluid, part), NONE)) for part in ("inlet", "throat"))
+        if inlet is None or throat is None:
+            continue
+        (ti, pi), (tt, pt) = data[inlet], data[throat]
+        if raw:
+            t = ti
+            if inlet[0] == throat[0] and len(ti) == len(tt) and np.array_equal(ti, tt):
+                p_throat = pt  # same DAQ: same samples
+            else:
+                p_throat = np.interp(ti, tt, pt, left=np.nan, right=np.nan)
+            p_inlet = pi
+        else:
+            t, p_inlet = _averaged(ti, pi, t0, t1)
+            p_throat = _averaged(tt, pt, t0, t1)[1]
+        if len(t) == 0:
+            continue
+        flows[fluid] = (t, _venturi_flow(fluid, p_inlet, p_throat))
+        data[_calc_key(fluid)] = flows[fluid]
+
+    if "LOX" in flows and "IPA" in flows:
+        t, lox = flows["LOX"]
+        ti, ipa = flows["IPA"]
+        ipa = np.interp(t, ti, ipa, left=np.nan, right=np.nan) if not np.array_equal(t, ti) else ipa
+        highest = np.nanmax(ipa) if np.any(np.isfinite(ipa)) else 0
+        with np.errstate(invalid="ignore", divide="ignore"):
+            mr = np.where(ipa > MR_MIN_FLOW_SHARE * highest, lox / ipa, np.nan)
+        data[(CALC, "MR", MR_UNIT)] = (t, mr)
+
+
+def _recalculate():
+    """After a different sensor was picked"""
+    global _redraw
+    if _range is None:
+        return
+    _add_calculated(_base, _raw["base"], *_range)
+    if _detail and _view:
+        _add_calculated(_detail, _raw["detail"], *_view)
+    for key in _base:
+        _shown.setdefault(key, True)
+    _assign_colors()
+    _fill_channel_list()
+    _redraw = True
+
+
+def _on_calc_pick(sender, app_data, which):
+    global _recalc_wanted
+    _calc_pick[which] = app_data
+    _recalc_wanted = True  # done by update_thread, which owns the data
+
+
+def _fill_calc_picks():
+    """Fills the sensor dropdowns. Picks the venturi PTs by name the first time."""
+    names = sorted(_name(k) for k in _base if k[2] == "psi" and k[0] != CALC)
+    for fluid in VENTURIS:
+        for part in ("inlet", "throat"):
+            which = (fluid, part)
+            if _calc_pick.get(which, NONE) not in names:
+                guess = [n for n in names if n.lower().startswith(f"{fluid} venturi {part}".lower())]
+                if guess or which not in _calc_pick:
+                    _calc_pick[which] = guess[0] if guess else NONE
+            dpg.configure_item(f"data_calc_{fluid}_{part}", items=[NONE] + names)
+            dpg.set_value(f"data_calc_{fluid}_{part}", _calc_pick[which])
 
 
 def _assign_colors():
@@ -622,7 +738,7 @@ def _load(t0, t1, sequence_start):
             _status(f"Reading logs... {done}/{total}")
 
     files = log_reader.scan_folder(_folder)
-    base, _ = log_reader.load_channels(files, t0, t1, cancelled=_cancelled, progress=progress)
+    base, raw = log_reader.load_channels(files, t0, t1, cancelled=_cancelled, progress=progress)
     events, valves, battery = log_reader.load_ecu(files, t0, t1)
     for t, name, what, detail in log_reader.read_sequence_events(_folder, t0, t1):
         if what != "STEP":
@@ -632,6 +748,9 @@ def _load(t0, t1, sequence_start):
 
     _files[:] = files
     _range, _base, _detail = (t0, t1), base, {}
+    _raw["base"] = raw
+    _fill_calc_picks()
+    _add_calculated(_base, raw, t0, t1)
     _valves, _events = valves, sorted(events)
     _selected_event, _sequence_start = -1, sequence_start
     _view = None
@@ -662,6 +781,8 @@ def _load_detail(view):
         _status("Loading detail...")
         pad = max(0.01 * (view[1] - view[0]), 0.002)  # axis limits are not exact
         _detail, raw = log_reader.load_channels(_files, view[0] - pad, view[1] + pad, cancelled=_cancelled)
+        _raw["detail"] = raw
+        _add_calculated(_detail, raw, view[0] - pad, view[1] + pad)
         resolution = ", every sample loaded" if raw else ", zoom in more for every sample"
     _status(f"Showing {_length(view[1] - view[0])} of {_length(_range[1] - _range[0])}{resolution}")
     _redraw = True
@@ -674,7 +795,7 @@ def close():
 
 
 def update_thread():
-    global _request, _redraw, _view
+    global _request, _redraw, _view, _recalc_wanted
     main_thread = threading.main_thread()
     log_reader.is_busy = sequence_executer.is_running
     was_open = False
@@ -697,6 +818,10 @@ def update_thread():
                     _scan(request[1])
                 else:
                     _load(*request[1:])
+
+            if _recalc_wanted:
+                _recalc_wanted = False
+                _recalculate()
 
             if _target and time.time() - _locked_at > 0.1:
                 _release_view()
@@ -764,6 +889,21 @@ def build():
                     for family in ("LOX", "IPA", "Other"):
                         dpg.add_button(label=family, width=70, callback=_on_family, user_data=family)
                 dpg.add_text("Hover over a plot for values\n", tag="data_readout")
+                with dpg.collapsing_header(label="Calculated values (mass flow, MR)", default_open=False):
+                    with dpg.table(header_row=True, policy=dpg.mvTable_SizingFixedFit):
+                        dpg.add_table_column(label="")
+                        dpg.add_table_column(label="Inlet PT", width_stretch=True)
+                        dpg.add_table_column(label="Throat PT", width_stretch=True)
+                        for fluid in VENTURIS:
+                            with dpg.table_row():
+                                dpg.add_text(fluid)
+                                for part in ("inlet", "throat"):
+                                    dpg.add_combo([NONE], default_value=NONE, tag=f"data_calc_{fluid}_{part}", width=-1, callback=_on_calc_pick, user_data=(fluid, part))
+                    sizes = "\n".join(
+                        f"{f}: {v['inlet_in']:.3f} in inlet, {v['throat_in']:.3f} in throat, Cd {v['cd']}, {v['density']:.0f} kg/m^3"
+                        for f, v in VENTURIS.items()
+                    )
+                    dpg.add_text(sizes + "\n(set in VENTURIS at the top of data_tab.py)", color=(140, 140, 140))
                 with dpg.child_window(tag="data_channels", height=-255, border=False):
                     pass
                 dpg.add_text("Events (click to go there)", color=(160, 160, 160))

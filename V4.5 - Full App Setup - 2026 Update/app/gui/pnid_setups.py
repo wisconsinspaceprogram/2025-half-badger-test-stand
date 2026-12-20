@@ -17,6 +17,7 @@ def _reset_layout():
     _instruments.clear()
     _instrument_lit.clear()
     _leaders.clear()
+    _tips.clear()
     _right_aligned.clear()
 
 
@@ -60,27 +61,59 @@ IPA_COLOR = (245, 80, 80, 255)
 GN2_COLOR = (40, 190, 40, 255)
 ENGINE_COLOR = (215, 220, 228, 255)
 LEADER_TAG = "pnid_leaders"
-_instruments = []  # (tag, location in lower case, units, color)
+_instruments = []  # (tag, location in lower case, units, color, centre, is square)
 _instrument_lit = {}
-_leaders = []  # (line tag, pipe point, circle centre) in image pixels
+_leaders = []  # (line tag, pipe point, symbol centre, is square) in image pixels
+_tips = []  # (dot tag, point) in image pixels
+TIP_RADIUS = 2.8
 
 
-def make_instrument(kind: str, location: str, center: tuple, pipe: tuple, color: tuple):
-    """A PT / TC / LC circle at center, with a line to the point on the pipe it's mounted at"""
+def _symbol_size(scale: float) -> float:
+    # The symbols shrink a bit on small screens so the ones around the chamber don't pile up
+    return INSTRUMENT_SIZE * max(0.65, min(scale, 1.0))
+
+
+def _leader_start(center: tuple, pipe: tuple, scale: float, half: float, square: bool) -> tuple:
+    """Where the leader leaves the symbol: on its edge, pointing at the pipe point (screen pixels in the drawlist)"""
+    cx, cy = center[0] * scale, center[1] * scale
+    dx, dy = pipe[0] * scale - cx, pipe[1] * scale - cy
+    length = (dx * dx + dy * dy) ** 0.5
+    if length == 0:
+        return cx, cy
+    ux, uy = dx / length, dy / length
+    reach = half / max(abs(ux), abs(uy)) if square else half
+    return cx + ux * reach, cy + uy * reach
+
+
+def make_instrument(kind: str, location: str, center: tuple, pipe: tuple, color: tuple, mount: str = None):
+    """A PT / TC / LC symbol at center, with a line to the point it's mounted at.
+
+    mount=None: circle, line to the pipe (the plain P&ID style).
+    mount="probe": circle, black dot where the probe tip sits (inside the chamber).
+    mount="skin": square, black dot where it's stuck to the outside of the wall.
+    """
     tag = f"PNID_instrument_{location.lower()}_{kind}"
+    square = mount == "skin"
     if not dpg.does_item_exist(LEADER_TAG):
         # A drawlist ignores pos, so it sits in a group that gets moved
         with dpg.group(pos=(0, 0), tag=LEADER_TAG + "_group"):
             dpg.add_drawlist(PNID_BASE_SIZE, PNID_BASE_SIZE, tag=LEADER_TAG)
-    dpg.draw_line(pipe, center, color=INSTRUMENT_OFF, thickness=1.5, parent=LEADER_TAG, tag=tag + "_leader")
-    _leaders.append((tag + "_leader", pipe, center))
-
     half = INSTRUMENT_SIZE / 2
+    start = _leader_start(center, pipe, 1.0, half, square)
+    dpg.draw_line(pipe, start, color=INSTRUMENT_OFF, thickness=1.5, parent=LEADER_TAG, tag=tag + "_leader")
+    _leaders.append((tag + "_leader", pipe, center, square))
+    if mount:
+        dpg.draw_circle(pipe, TIP_RADIUS, color=INSTRUMENT_OFF, fill=(0, 0, 0, 255), thickness=1.5, parent=LEADER_TAG, tag=tag + "_tip")
+        _tips.append((tag + "_tip", pipe))
+
     with dpg.group(pos=(center[0] - half, center[1] - half), tag=tag + "_group"):
         with dpg.drawlist(INSTRUMENT_SIZE, INSTRUMENT_SIZE, tag=tag + "_drawlist"):
-            dpg.draw_circle((half, half), half - 1, color=INSTRUMENT_OFF, fill=(30, 30, 32, 255), thickness=1.5, tag=tag + "_circle")
+            if square:
+                dpg.draw_rectangle((1, 1), (INSTRUMENT_SIZE - 1, INSTRUMENT_SIZE - 1), color=INSTRUMENT_OFF, fill=(30, 30, 32, 255), thickness=1.5, tag=tag + "_circle")
+            else:
+                dpg.draw_circle((half, half), half - 1, color=INSTRUMENT_OFF, fill=(30, 30, 32, 255), thickness=1.5, tag=tag + "_circle")
             dpg.draw_text((half - 6.5, half - 6), kind, size=12, color=INSTRUMENT_OFF, tag=tag + "_text")
-    _instruments.append((tag, location.lower(), INSTRUMENT_UNITS[kind], color, center))
+    _instruments.append((tag, location.lower(), INSTRUMENT_UNITS[kind], color, center, square))
     _instrument_lit[tag] = False
 
 
@@ -93,12 +126,14 @@ def update_instruments(shown):
             width = (dpg.get_text_size(text) or (7 * len(text), 0))[0]
             dpg.configure_item(tag, pos=(int(origin[0] + ax * scale - width), int(origin[1] + ay * scale + dy)))
 
-    for tag, location, units, color, _ in _instruments:
+    for tag, location, units, color, _, _ in _instruments:
         lit = any(t[5:].rsplit("_data_", 1)[0] == location and text.endswith(units) for t, text in shown.items())
         if lit != _instrument_lit.get(tag):
             _instrument_lit[tag] = lit
-            for part in ("_circle", "_text", "_leader"):
-                dpg.configure_item(tag + part, color=color if lit else INSTRUMENT_OFF)
+            for part in ("_circle", "_text", "_leader", "_tip"):
+                # The tip only recolors its ring; its fill stays black
+                if dpg.does_item_exist(tag + part):
+                    dpg.configure_item(tag + part, color=color if lit else INSTRUMENT_OFF)
 
 
 def make_pnid_valve_icons(location: str, start: tuple, offset: tuple):
@@ -127,16 +162,23 @@ def rescale_pnid(scale: float, origin: tuple = (0, 0)):
         size = int(PNID_BASE_SIZE * scale)
         dpg.configure_item(LEADER_TAG, width=size, height=size)
         dpg.configure_item(LEADER_TAG + "_group", pos=(int(origin[0]), int(origin[1])))
-        for tag, pipe, center in _leaders:
-            dpg.configure_item(tag, p1=(pipe[0] * scale, pipe[1] * scale), p2=(center[0] * scale, center[1] * scale))
+        half = _symbol_size(scale) / 2
+        for tag, pipe, center, square in _leaders:
+            start = _leader_start(center, pipe, scale, half, square)
+            dpg.configure_item(tag, p1=(pipe[0] * scale, pipe[1] * scale), p2=start)
+        tip_radius = TIP_RADIUS * _symbol_size(scale) / INSTRUMENT_SIZE
+        for tag, point in _tips:
+            dpg.configure_item(tag, center=(point[0] * scale, point[1] * scale), radius=tip_radius)
 
-    # The circles shrink a bit on small screens so the ones around the chamber don't pile up
-    size = INSTRUMENT_SIZE * max(0.65, min(scale, 1.0))
+    size = _symbol_size(scale)
     half = size / 2
-    for tag, _, _, _, center in _instruments:
+    for tag, _, _, _, center, square in _instruments:
         dpg.configure_item(tag + "_group", pos=(int(origin[0] + center[0] * scale - half), int(origin[1] + center[1] * scale - half)))
         dpg.configure_item(tag + "_drawlist", width=int(size), height=int(size))
-        dpg.configure_item(tag + "_circle", center=(half, half), radius=half - 1)
+        if square:
+            dpg.configure_item(tag + "_circle", pmin=(1, 1), pmax=(size - 1, size - 1))
+        else:
+            dpg.configure_item(tag + "_circle", center=(half, half), radius=half - 1)
         dpg.configure_item(tag + "_text", pos=(half - 6.5 * size / INSTRUMENT_SIZE, half - 6 * size / INSTRUMENT_SIZE), size=12 * size / INSTRUMENT_SIZE)
 
     for tag, ax, ay, dx, dy in _layout_items:
@@ -294,20 +336,26 @@ def build_fall_2026_setup():
         ("TC", "LOX Tank Bottom", (224, 314), (200, 314), LOX_COLOR),
         ("PT", "LOX Venturi Inlet", (176, 358), (200, 358), LOX_COLOR),
         ("PT", "LOX Venturi Throat", (174, 412), (195, 412), LOX_COLOR),
-        ("PT", "LOX Manifold", (282, 582), (300, 586), LOX_COLOR),
+        ("PT", "LOX Manifold", (258, 560), (310, 560), LOX_COLOR),
         ("PT", "IPA Tank Bottom", (524, 314), (500, 314), IPA_COLOR),
         ("TC", "IPA Tank Bottom", (545, 314), (534, 314), IPA_COLOR),
         ("PT", "IPA Venturi Throat", (526, 412), (505, 412), IPA_COLOR),
-        ("PT", "IPA Manifold", (418, 582), (400, 586), IPA_COLOR),
+        ("PT", "IPA Manifold", (442, 560), (390, 560), IPA_COLOR),
         ("LC", "Thrust", (350, 562), (350, 580), ENGINE_COLOR),
-        ("TC", "Chamber TC 1", (298, 600), (317, 600), ENGINE_COLOR),
-        ("TC", "Chamber TC 2", (298, 620), (317, 620), ENGINE_COLOR),
-        ("TC", "Chamber Converging TC", (298, 640), (333, 640), ENGINE_COLOR),
-        ("PT", "Chamber PT 1", (402, 600), (382, 600), ENGINE_COLOR),
-        ("PT", "Chamber PT 2", (402, 620), (382, 620), ENGINE_COLOR),
+        # Chamber: one column each side. Each internal TC (circle, dot inside the chamber) shares its axial station
+        # with the skin TC (square, dot on the outer wall) across from it: y = 606, 618 and 638 (converging).
+        # The PT rows sit at y = 592, the lowest that lets the leader clear the injector plate's overhang.
+        ("PT", "Chamber PT 1", (288, 592), (320, 597), ENGINE_COLOR, "probe"),
+        ("TC", "Chamber TC 1", (288, 612), (330, 606), ENGINE_COLOR, "probe"),
+        ("TC", "Chamber TC 2", (288, 632), (330, 618), ENGINE_COLOR, "probe"),
+        ("TC", "Chamber Converging TC", (288, 652), (343, 638), ENGINE_COLOR, "probe"),
+        ("PT", "Chamber PT 2", (412, 592), (380, 597), ENGINE_COLOR, "probe"),
+        ("TC", "Chamber Ext Wall TC 1", (412, 612), (382, 606), ENGINE_COLOR, "skin"),
+        ("TC", "Chamber Ext Wall TC 2", (412, 632), (382, 618), ENGINE_COLOR, "skin"),
+        ("TC", "Chamber Ext Converging TC", (412, 652), (368, 638), ENGINE_COLOR, "skin"),
     ]
-    for kind, location, center, pipe, color in instruments:
-        make_instrument(kind, location, center, pipe, color)
+    for kind, location, center, pipe, color, *mount in instruments:
+        make_instrument(kind, location, center, pipe, color, *mount)
 
     # Where the values go (top left of the text): location, position, how many lines
     stacks = [
@@ -318,30 +366,30 @@ def build_fall_2026_setup():
         ("LOX Venturi Inlet", (163, 352), 2),
         ("LOX Venturi Throat", (161, 406), 2),
         ("LOX Venturi Outlet", (186, 436), 2),
-        ("LOX Manifold", (269, 576), 1),
+        ("LOX Manifold", (244, 554), 1),
         ("IPA Tank Top", (434, 127), 2),
         ("IPA Tank Bottom", (559, 303), 3),
         ("IPA Venturi Inlet", (540, 352), 2),
         ("IPA Venturi Throat", (540, 406), 2),
         ("IPA Venturi Outlet", (540, 436), 2),
-        ("IPA Manifold", (432, 576), 1),
+        ("IPA Manifold", (456, 554), 1),
         ("Purge Bottle", (380, 330), 2),
         ("Thrust", (326, 530), 2),
-        ("Chamber TC 1", (286, 594), 1),
-        ("Chamber TC 2", (286, 614), 1),
-        ("Chamber Converging TC", (286, 634), 1),
-        ("Chamber PT 1", (416, 594), 1),
-        ("Chamber PT 2", (416, 614), 1),
-        ("Combustion Chamber", (416, 640), 2),
-        ("TCA 1", (300, 656), 1),
-        ("TCA 2", (300, 668), 1),
-        ("TCA 3", (300, 680), 1),
-        ("TCA 4", (416, 662), 1),
-        ("TCA 5", (416, 674), 1),
-        ("TCA 6", (416, 686), 1),
+        ("Chamber PT 1", (274, 586), 1),
+        ("Chamber TC 1", (274, 606), 1),
+        ("Chamber TC 2", (274, 626), 1),
+        ("Chamber Converging TC", (274, 646), 1),
+        ("Chamber PT 2", (426, 586), 1),
+        ("Chamber Ext Wall TC 1", (426, 606), 1),
+        ("Chamber Ext Wall TC 2", (426, 626), 1),
+        ("Chamber Ext Converging TC", (426, 646), 1),
+        ("Combustion Chamber", (480, 600), 2),
+        ("TCA 1", (480, 624), 1),
+        ("TCA 2", (480, 636), 1),
+        ("TCA 3", (480, 648), 1),
     ]
     # Stacks left of the pipe they belong to end at their position, so the numbers sit next to the sensor
-    left_side = {"LOX Venturi Inlet", "LOX Venturi Throat", "LOX Venturi Outlet", "LOX Manifold", "Chamber TC 1", "Chamber TC 2", "Chamber Converging TC", "TCA 1", "TCA 2", "TCA 3"}
+    left_side = {"LOX Venturi Inlet", "LOX Venturi Throat", "LOX Venturi Outlet", "LOX Manifold", "Chamber PT 1", "Chamber TC 1", "Chamber TC 2", "Chamber Converging TC"}
     for location, position, count in stacks:
         pnid_data_tags.extend(make_data_stack(location, position, pnid_location, count=count, up=False, right_align=location in left_side))
     pnid_data_tags.extend(make_data_stack("Custom", (12, 545), pnid_location, count=15, up=False))

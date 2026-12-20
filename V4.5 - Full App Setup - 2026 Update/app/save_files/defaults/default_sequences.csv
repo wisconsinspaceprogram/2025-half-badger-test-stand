@@ -62,6 +62,9 @@ Open,IPA Tank Vent,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
 Wait,,,,10.0
+T7 Rate,,,,10.0
+T7 Pro Rate,,,,10.0
+Wait,,,,5.5
 New Logs,,,,0.0
 ###
 Hotfire 2s,0.05s LOX Lead
@@ -127,6 +130,9 @@ Open,IPA Tank Vent,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
 Wait,,,,10.0
+T7 Rate,,,,10.0
+T7 Pro Rate,,,,10.0
+Wait,,,,5.5
 New Logs,,,,0.0
 ###
 Hotfire 2s,0.1s LOX Lead
@@ -192,6 +198,9 @@ Open,IPA Tank Vent,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
 Wait,,,,10.0
+T7 Rate,,,,10.0
+T7 Pro Rate,,,,10.0
+Wait,,,,5.5
 New Logs,,,,0.0
 ###
 Hotfire 2s,0.15s LOX Lead
@@ -257,6 +266,9 @@ Open,IPA Tank Vent,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
 Wait,,,,10.0
+T7 Rate,,,,10.0
+T7 Pro Rate,,,,10.0
+Wait,,,,5.5
 New Logs,,,,0.0
 ###
 Hotfire 2s,0.2s LOX Lead
@@ -322,6 +334,9 @@ Open,IPA Tank Vent,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
 Wait,,,,10.0
+T7 Rate,,,,10.0
+T7 Pro Rate,,,,10.0
+Wait,,,,5.5
 New Logs,,,,0.0
 ###
 Hotfire 2s,0.25s LOX Lead
@@ -387,6 +402,9 @@ Open,IPA Tank Vent,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
 Wait,,,,10.0
+T7 Rate,,,,10.0
+T7 Pro Rate,,,,10.0
+Wait,,,,5.5
 New Logs,,,,0.0
 ###
 Hotfire 2s,0.3s LOX Lead
@@ -452,6 +470,9 @@ Open,IPA Tank Vent,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
 Wait,,,,10.0
+T7 Rate,,,,10.0
+T7 Pro Rate,,,,10.0
+Wait,,,,5.5
 New Logs,,,,0.0
 ###
 Hotfire 2s,0.35s LOX Lead
@@ -517,6 +538,9 @@ Open,IPA Tank Vent,,,0.0
 Wait,,,,1.0
 Poll,,,,0.0
 Wait,,,,10.0
+T7 Rate,,,,10.0
+T7 Pro Rate,,,,10.0
+Wait,,,,5.5
 New Logs,,,,0.0
 ###
 Tank Vent - 30s Delay

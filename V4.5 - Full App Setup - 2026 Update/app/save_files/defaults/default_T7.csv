@@ -7,9 +7,9 @@ True,Thermocouple Type K,Chamber TC 2,,0.0,10.0,0.0,1000.0
 False,Thermocouple Type K,Combustion Chamber,,0.0,10.0,0.0,1000.0
 True,Thermocouple Type K,LOX Tank Bottom,,0.0,10.0,0.0,1000.0
 False,Load Cell,Combustion Chamber,,-1.0,1.0,-1296.0,1296.0
-True,Thermocouple Type T,TCA 6,Air Reg in,1.0,5.0,0.0,5000.0
-True,Thermocouple Type K,TCA 4,,0.0,10.0,0.0,1500.0
-True,Thermocouple Type K,TCA 5,,0.0,10.0,0.0,1500.0
+True,Thermocouple Type T,Chamber Ext Wall TC 1,Air Reg in,1.0,5.0,0.0,5000.0
+True,Thermocouple Type K,Chamber Ext Wall TC 2,,0.0,10.0,0.0,1500.0
+True,Thermocouple Type K,Chamber Ext Converging TC,,0.0,10.0,0.0,1500.0
 False,Thermocouple Type K,Custom,Snow,1.0,5.0,0.0,5000.0
 False,Thermocouple Type K,TCA 5,,0.0,10.0,0.0,1500.0
 True,Voltage,Custom,Valve Battery,0.0,10.0,0.0,1500.0
